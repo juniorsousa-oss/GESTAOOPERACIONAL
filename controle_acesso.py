@@ -505,8 +505,9 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             padding:0 !important;
             box-sizing:border-box !important;
             border-radius:10px !important;
-            background:#050505 !important;
-            border:1px solid #050505 !important;
+            background:#333333 !important;
+            border:1px solid #333333 !important;
+            border-bottom:4px solid #ffbb00 !important;
             color:#fff !important;
             font-size:13px !important;
             font-weight:750 !important;
@@ -515,8 +516,9 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             justify-content:center !important;
           }}
           .st-key-gestao_login_fields [data-testid="stButton"] button:hover {{
-            background:#171717 !important;
-            border-color:#171717 !important;
+            background:#424242 !important;
+            border-color:#424242 !important;
+            border-bottom-color:#ffbb00 !important;
           }}
           .st-key-gestao_login_fields [data-testid="stButton"] button p {{
             color:#fff !important;

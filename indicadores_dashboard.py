@@ -4,6 +4,8 @@ import html
 import json
 import pandas as pd
 import streamlit as st
+
+from ui_refinements import SETTA_YELLOW, brand_palette
 from indicadores_pdf import EXPORT_LAYOUT_VERSION, gerar_pdf_indicadores
 from indicadores_regras import consolidar_ultimo_por_mes, meses_disponiveis, preparar_exportacao, rotulo_mes
 from indicadores_entregas_v2 import render_alimentacao_entregas_v2
@@ -111,22 +113,24 @@ def _chart(rows, title, chart_key):
     values = [float(r.get("valor") or 0) for r in rows]
     metas = [float(r.get("meta") or 0) for r in rows]
 
+    config = st.session_state.get("config") or {}
+    palette = brand_palette(config.get("tema") == "Claro")
     fig = go.Figure()
     fig.add_trace(go.Bar(
         x=list(range(len(rows))),
         y=values,
         name="Resultado",
-        marker=dict(color="#ffd43d", line=dict(color="#ffd43d", width=0)),
+        marker=dict(color=SETTA_YELLOW, line=dict(color=SETTA_YELLOW, width=0)),
         text=[_pct(v) for v in values],
         textposition="outside",
-        textfont=dict(color="#eaf0eb", size=12),
+        textfont=dict(color=palette["ink"], size=12),
         customdata=[[labels[i], metas[i]] for i in range(len(rows))],
         hovertemplate="%{customdata[0]}<br>Resultado: %{y:.2f}%<br>Meta: %{customdata[1]:.2f}%<extra>Clique para selecionar</extra>",
         cliponaxis=False,
     ))
     fig.add_trace(go.Scatter(
         x=list(range(len(rows))), y=metas, name="Meta", mode="lines+markers",
-        line=dict(color="#f4f5f4", width=3), marker=dict(color="#f4f5f4", size=5),
+        line=dict(color=palette["contrast"], width=3), marker=dict(color=palette["contrast"], size=5),
         hovertemplate="%{customdata[0]}<br>Meta: %{y:.2f}%<extra></extra>",
         customdata=[[labels[i]] for i in range(len(rows))],
     ))
@@ -136,20 +140,20 @@ def _chart(rows, title, chart_key):
     fig.update_layout(
         height=chart_height,
         margin=dict(l=42, r=22, t=40, b=52 if len(rows) <= 12 else 86),
-        paper_bgcolor="#101714", plot_bgcolor="#101714",
-        font=dict(color="#c4cec8", size=12),
-        hoverlabel=dict(bgcolor="#18221d", font_color="#f4f5f4"),
+        paper_bgcolor=palette["chart"], plot_bgcolor=palette["chart"],
+        font=dict(color=palette["muted"], size=12),
+        hoverlabel=dict(bgcolor=palette["panel"], font_color=palette["ink"]),
         bargap=0.30, showlegend=False, clickmode="event+select",
         xaxis=dict(
             tickmode="array", tickvals=list(range(len(rows))), ticktext=labels,
             tickangle=-35 if len(rows) > 12 else 0,
             showgrid=False, zeroline=False, fixedrange=True,
-            tickfont=dict(size=11, color="#c8d1cb"), automargin=True,
+            tickfont=dict(size=11, color=palette["muted"]), automargin=True,
         ),
         yaxis=dict(
             range=[0, axis_max], tickmode="array", tickvals=[0, 20, 40, 60, 80, 100],
-            ticksuffix="%", gridcolor="#2b3831", zeroline=False, fixedrange=True,
-            tickfont=dict(size=11, color="#b4c0b8"), automargin=True,
+            ticksuffix="%", gridcolor=palette["line"], zeroline=False, fixedrange=True,
+            tickfont=dict(size=11, color=palette["muted"]), automargin=True,
         ),
         dragmode=False,
     )
@@ -258,34 +262,34 @@ def render_indicadores(indicadores):
 
     st.markdown('''<style>
     /* Gestão Operacional: identidade própria com tipografia legível e espaçamento equilibrado */
-    .ind-page-title{font-size:24px;font-weight:850;color:#f4f5f4;text-transform:uppercase;letter-spacing:-.2px;margin:4px 0 5px}
-    .ind-page-sub{font-size:13px;color:#b4bfb7;margin-bottom:16px}
-    .ind-section-title{font-size:18px;font-weight:850;color:#ffd43d;text-transform:uppercase;letter-spacing:.2px;margin:2px 0 15px;padding:0 2px}
+    .ind-page-title{font-size:24px;font-weight:850;color:var(--setta-ink);text-transform:uppercase;letter-spacing:-.2px;margin:4px 0 5px}
+    .ind-page-sub{font-size:13px;color:var(--setta-muted);margin-bottom:16px}
+    .ind-section-title{font-size:18px;font-weight:850;color:#fff;background:var(--setta-charcoal);border-left:5px solid var(--setta-brand);border-radius:6px;text-transform:uppercase;letter-spacing:.2px;margin:2px 0 15px;padding:8px 12px}
     .ind-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:4px 0 16px}
-    .ind-kpi{position:relative;min-width:0;min-height:105px;border:1px solid #34443a;border-radius:13px;background:linear-gradient(140deg,#171f1a,#101714);padding:16px 18px;box-sizing:border-box;overflow:hidden}
-    .ind-kpi:after{content:"";position:absolute;width:76px;height:76px;border-radius:50%;right:-30px;bottom:-40px;background:rgba(255,212,61,.04);pointer-events:none}
-    .ind-kpi-label{font-size:11px;font-weight:800;color:#b4c0b7;letter-spacing:.6px;text-transform:uppercase}
-    .ind-kpi-value{font-size:30px;line-height:1.13;font-weight:900;color:#f4f5f4;margin-top:8px;font-variant-numeric:tabular-nums}
-    .ind-kpi-sub{font-size:11px;color:#acb6af;margin-top:6px;line-height:1.4}
+    .ind-kpi{position:relative;min-width:0;min-height:105px;border:1px solid var(--setta-line);border-radius:13px;background:var(--setta-panel);padding:16px 18px;box-sizing:border-box;overflow:hidden}
+    .ind-kpi:after{content:"";position:absolute;width:76px;height:76px;border-radius:50%;right:-30px;bottom:-40px;background:rgba(255,187,0,.04);pointer-events:none}
+    .ind-kpi-label{font-size:11px;font-weight:800;color:var(--setta-muted);letter-spacing:.6px;text-transform:uppercase}
+    .ind-kpi-value{font-size:30px;line-height:1.13;font-weight:900;color:var(--setta-ink);margin-top:8px;font-variant-numeric:tabular-nums}
+    .ind-kpi-sub{font-size:11px;color:var(--setta-muted);margin-top:6px;line-height:1.4}
     .ind-status{display:flex;align-items:center;gap:14px}.ind-status:after{background:rgba(34,197,94,.06)}
     .ind-status.bad:after{background:rgba(255,77,79,.06)}.ind-status.neutral:after{background:rgba(140,150,145,.05)}
-    .ind-status-arrow{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(34,197,94,.12);color:#59de88;font-size:23px;font-weight:900;flex:0 0 42px}
-    .ind-status.bad .ind-status-arrow{background:rgba(255,77,79,.12);color:#ff7779}.ind-status.neutral .ind-status-arrow{background:rgba(140,150,145,.12);color:#bec7bf}
-    .ind-status-text{font-size:16px;font-weight:850;color:#59de88;margin-top:7px;line-height:1.25}.ind-status.bad .ind-status-text{color:#ff7779}.ind-status.neutral .ind-status-text{color:#c3cdc5}
-    .ind-chart-head{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid #2c3a32;padding:0 1px 13px;margin:0 0 4px}
-    .ind-chart-title{font-size:14px;font-weight:850;color:#eef3ef}
-    .ind-legend{display:flex;align-items:center;gap:18px;margin:0;font-size:12px;color:#bac6bd}
+    .ind-status-arrow{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(34,197,94,.12);color:var(--setta-good);font-size:23px;font-weight:900;flex:0 0 42px}
+    .ind-status.bad .ind-status-arrow{background:rgba(255,77,79,.12);color:var(--setta-bad)}.ind-status.neutral .ind-status-arrow{background:rgba(140,150,145,.12);color:var(--setta-muted)}
+    .ind-status-text{font-size:16px;font-weight:850;color:var(--setta-good);margin-top:7px;line-height:1.25}.ind-status.bad .ind-status-text{color:var(--setta-bad)}.ind-status.neutral .ind-status-text{color:var(--setta-muted)}
+    .ind-chart-head{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--setta-line);padding:0 1px 13px;margin:0 0 4px}
+    .ind-chart-title{font-size:14px;font-weight:850;color:var(--setta-ink)}
+    .ind-legend{display:flex;align-items:center;gap:18px;margin:0;font-size:12px;color:var(--setta-muted)}
     .ind-legend span{display:flex;align-items:center;gap:7px}
     .ind-dot{display:inline-block;width:17px;height:5px;border-radius:6px}
-    .ind-dot.result{background:#ffd43d}.ind-dot.target{background:#f4f5f4}
-    .ind-actions-title{font-size:12px;font-weight:850;color:#bec8c1;letter-spacing:.5px;text-transform:uppercase;margin:18px 2px 10px;padding-top:15px;border-top:1px solid #2c3a32}
+    .ind-dot.result{background:var(--setta-brand)}.ind-dot.target{background:var(--setta-ink)}
+    .ind-actions-title{font-size:12px;font-weight:850;color:var(--setta-muted);letter-spacing:.5px;text-transform:uppercase;margin:18px 2px 10px;padding-top:15px;border-top:1px solid var(--setta-line)}
     div[data-testid="stExpander"]{margin-top:8px!important;margin-bottom:8px!important}
     div[data-testid="stExpander"] details summary{min-height:48px!important;display:flex!important;align-items:center!important}
-    .ind-empty{height:160px;display:flex;align-items:center;justify-content:center;color:#bdc6bf;font-size:13px;border-radius:10px;background:#101714;margin-bottom:0}
+    .ind-empty{height:160px;display:flex;align-items:center;justify-content:center;color:var(--setta-muted);font-size:13px;border-radius:10px;background:var(--setta-panel);margin-bottom:0}
     .ind-export{display:flex;justify-content:flex-end;margin:0 0 14px}
-    .ind-export-label{font-size:12px;color:#b6c1b9;text-transform:uppercase;letter-spacing:.35px;margin:14px 0 7px;text-align:right}
+    .ind-export-label{font-size:12px;color:var(--setta-muted);text-transform:uppercase;letter-spacing:.35px;margin:14px 0 7px;text-align:right}
     div[data-testid="stPlotlyChart"]{margin-top:0!important;margin-bottom:0!important}
-    div[data-testid="stVerticalBlockBorderWrapper"]{border-color:#34443a!important;background:linear-gradient(145deg,#111915,#0b100e)!important;border-radius:15px!important}
+    div[data-testid="stVerticalBlockBorderWrapper"]{border-color:var(--setta-line)!important;background:var(--setta-panel)!important;border-radius:15px!important}
     @media(max-width:1080px){.ind-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:670px){.ind-section-title{font-size:16px}.ind-kpi{padding:13px 14px;min-height:98px}.ind-kpi-value{font-size:25px}.ind-chart-head{flex-wrap:wrap;gap:8px}.ind-legend{font-size:11px}}
     @media(max-width:420px){.ind-kpis{grid-template-columns:1fr}.ind-kpi{min-height:92px}}
