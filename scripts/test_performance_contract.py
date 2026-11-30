@@ -28,7 +28,7 @@ assert "AUTH_VERIFY_SECONDS = 20.0" in login
 assert "PERFIL_VERIFY_SECONDS = 15.0" in login
 assert "st.session_state.get(\"_acesso_perfil_cache_user_id\")" in login
 assert 'st.session_state.pop(key, None)' in login
-assert '@st.cache_data(ttl=600, max_entries=1, show_spinner=False)' in login
+assert '@lru_cache(maxsize=2)' in login
 assert 'image = carregar_imagem_login()' in login
 
 # Dashboard precisa ler poucas colunas e limitar consultas em reruns.
