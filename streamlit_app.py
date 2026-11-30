@@ -9,6 +9,13 @@ import re
 # em toda interação causava travamentos perceptíveis, especialmente no painel.
 # Só invalidamos o módulo se seu arquivo realmente mudou em disco.
 # Borda de publicação: recarregar dependências antes de seus importadores.
+# Uma revisão explícita corrige processos que haviam registrado o mtime novo
+# quando ainda tinham o módulo antigo em memória.
+_SETTA_PRESENTATION_REVISION = "accuracy-layout-v3"
+_SETTA_PRESENTATION_MODULES = frozenset({
+    "ui_refinements", "gestao_shell", "indicadores_pdf",
+    "indicadores_acuracia", "indicadores_dashboard",
+})
 for _module_name in (
     "ui_refinements",
     "gestao_shell",
@@ -33,10 +40,16 @@ for _module_name in (
     except OSError:
         continue
     _carregado_em = getattr(_module, "_setta_mtime_ns", None)
-    if _carregado_em is not None and _carregado_em != _modificado_em:
+    _revisao_esperada = (_SETTA_PRESENTATION_REVISION if _module_name in _SETTA_PRESENTATION_MODULES else None)
+    _revisao_carregada = getattr(_module, "_setta_presentacao_rev", None)
+    if (_carregado_em is not None and _carregado_em != _modificado_em) or (
+        _carregado_em is not None and _revisao_esperada is not None and _revisao_carregada != _revisao_esperada
+    ):
         importlib.invalidate_caches()
         _module = importlib.reload(_module)
     _module._setta_mtime_ns = _modificado_em
+    if _revisao_esperada is not None:
+        _module._setta_presentacao_rev = _revisao_esperada
 
 # Executa a versão original do aplicativo aplicando otimizações e camadas de
 # controle de acesso sem reescrever a base funcional preservada.
@@ -253,5 +266,7 @@ finally:
         if _loaded_path and not hasattr(_loaded, "_setta_mtime_ns"):
             try:
                 _loaded._setta_mtime_ns = Path(_loaded_path).stat().st_mtime_ns
+                if _loaded_name in _SETTA_PRESENTATION_MODULES:
+                    _loaded._setta_presentacao_rev = _SETTA_PRESENTATION_REVISION
             except OSError:
                 pass

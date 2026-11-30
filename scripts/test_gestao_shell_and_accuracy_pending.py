@@ -126,5 +126,28 @@ with patch.object(dash,"linhas_previa_acuracia",return_value=rows):
         self.assertNotIn("S2", " ".join(details + [el.value for el in app.markdown]))
 
 
+    def test_legacy_download_is_repaired_on_reload(self):
+        import importlib
+        import streamlit as st
+        from zipfile import ZipFile
+        from io import BytesIO
+        import indicadores_pdf as pdf
+
+        def _patched_download_button(*args, **kwargs):
+            raise RecursionError("legacy wrapper")
+
+        _patched_download_button.__module__ = pdf.__name__
+        with patch.object(st, "download_button", _patched_download_button):
+            importlib.reload(pdf)
+            self.assertEqual(st.download_button.__name__, "download_button")
+            self.assertNotEqual(st.download_button.__module__, pdf.__name__)
+            data = pdf.gerar_pdf_indicadores([
+                {"competencia": "2026-10-31", "indicador": "ACURÁCIA DE ESTOQUE", "valor": 97.16, "meta": 96.50},
+            ])
+            with ZipFile(BytesIO(data)) as bundle:
+                images = bundle.namelist()
+                self.assertTrue(any(name.endswith(".png") for name in images))
+
+
 if __name__ == "__main__":
     main()

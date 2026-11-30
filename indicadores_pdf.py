@@ -24,8 +24,15 @@ ALIASES = {
 EXPORT_LAYOUT_VERSION = "print-official-a4-v9-periodo-corte"
 PRINT_STANDARD = "A4_EXECUTIVO_V1"
 
-LAST_INDICADORES = []
-_ORIGINAL_DOWNLOAD_BUTTON = st.download_button
+# Repara processos que ainda tenham a adaptação global legada instalada.
+# O botão atual já gera o ZIP diretamente e não precisa mais desse override.
+_legacy_download = st.download_button
+if (getattr(_legacy_download, "__module__", None) == __name__
+        and getattr(_legacy_download, "__name__", None) == "_patched_download_button"):
+    from streamlit.delta_generator_singletons import get_dg_singleton_instance
+
+    st.download_button = get_dg_singleton_instance().main_dg.download_button
+del _legacy_download
 
 # Paleta aprovada: clara, alto contraste e adequada para impressão.
 BG = "#FFFFFF"
@@ -397,26 +404,8 @@ def gerar_imagens_zip(indicadores, logo_base64=None, logo_mime=None):
 
 
 def gerar_pdf_indicadores(indicadores, logo_base64=None, logo_mime=None) -> bytes:
-    global LAST_INDICADORES
-    LAST_INDICADORES = list(indicadores or [])
     return gerar_imagens_zip(
-        LAST_INDICADORES,
+        list(indicadores or []),
         logo_base64=logo_base64,
         logo_mime=logo_mime,
     )
-
-
-def _patched_download_button(label, data=None, file_name=None, mime=None, **kwargs):
-    if str(label).upper().strip() == "EXPORTAR PDF":
-        return _ORIGINAL_DOWNLOAD_BUTTON(
-            "EXPORTAR IMAGENS",
-            data=gerar_imagens_zip(LAST_INDICADORES),
-            file_name="indicadores_operacionais_imagens.zip",
-            mime="application/zip",
-            **kwargs,
-        )
-    return _ORIGINAL_DOWNLOAD_BUTTON(label, data=data, file_name=file_name, mime=mime, **kwargs)
-
-
-st.download_button = _patched_download_button
-
