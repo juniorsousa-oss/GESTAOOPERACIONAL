@@ -174,7 +174,7 @@ def _alterar_visao_indicador(state_key: str, selected_key: str, value: str) -> N
     st.session_state[selected_key] = None
 
 
-def _render_indicator(name, rows, index):
+def _render_indicator(name, rows, index, *, erro_acuracia=False):
     state_key = f"ind_view_{index}"
     selected_key = f"ind_selected_{index}"
     if state_key not in st.session_state:
@@ -226,6 +226,8 @@ def _render_indicator(name, rows, index):
             render_alimentacao_entregas_v2(rows)
             render_historico_otif()
         elif name == "ACURÁCIA DE ESTOQUE":
+            if erro_acuracia:
+                st.warning("A fonte de acurácia do Fechamento Mensal está indisponível.")
             render_alimentacao_acuracia(rows)
         else:
             with st.expander(f"ALIMENTAR · {name}", expanded=False):
@@ -234,7 +236,7 @@ def _render_indicator(name, rows, index):
                 st.caption("Estrutura preparada. O histórico detalhado será habilitado quando a regra deste indicador for construída.")
 
 
-def render_indicadores(indicadores):
+def render_indicadores(indicadores, *, erro_acuracia=False):
     groups = {"ACURÁCIA DE ESTOQUE": [], "ENTREGAS NO PRAZO": [], "5S": [], "PRODUTIVIDADE": []}
     aliases = {
         "ACURACIDADE DE ESTOQUE": "ACURÁCIA DE ESTOQUE",
@@ -286,7 +288,7 @@ def render_indicadores(indicadores):
     </style>''', unsafe_allow_html=True)
 
     for i, (name, rows) in enumerate(groups.items(), 1):
-        _render_indicator(name, rows, i)
+        _render_indicator(name, rows, i, erro_acuracia=erro_acuracia)
 
     st.markdown('<div class="ind-export-label">DIVULGAÇÃO · FECHAMENTO MENSAL</div>', unsafe_allow_html=True)
     meses = meses_disponiveis(indicadores or [])

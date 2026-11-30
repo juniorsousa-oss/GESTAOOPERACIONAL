@@ -109,7 +109,7 @@ if _pagina_anchor not in _source:
 _source = _source.replace(_pagina_anchor, _pagina_guard, 1)
 
 # Rodar a parcial automática só para uma sessão com permissão de editar indicadores.
-_otif_anchor = '    render_indicadores(indicadores)\n'
+_otif_anchor = '    render_indicadores(indicadores[0], erro_acuracia=indicadores[1])\n'
 if _otif_anchor not in _source:
     raise RuntimeError("Painel de indicadores não encontrado.")
 _source = _source.replace(
