@@ -21,6 +21,9 @@ class _Streamlit:
     def markdown(self, markup, unsafe_allow_html=False):
         self.markup += markup
 
+    def html(self, markup, **kwargs):
+        self.markup += markup
+
     def plotly_chart(self, fig, **kwargs):
         self.fig = fig
 
@@ -29,10 +32,10 @@ class ShellAndAccuracy(TestCase):
     def test_workspace_markup_and_team_totals(self):
         st = _Streamlit()
         render_workspace(st, title="Gestão <Equipes>", subtitle="Área de gestão", period="NOVEMBRO/26")
-        self.assertIn('class="gestao-workspace-head"', st.markup)
+        self.assertIn('class="gestao-v2-header"', st.markup)
         self.assertIn('alt="SETTA"', st.markup)
         self.assertIn('Gestão &lt;Equipes&gt;', st.markup)
-        self.assertIn('COMPETÊNCIA', st.markup)
+        self.assertIn('Competência NOVEMBRO/26', st.markup)
         render_team_summary(st, [("Equipes ativas", 7), ("Sem equipe", 0)])
         self.assertIn("VISÃO DAS EQUIPES", st.markup)
         self.assertIn("<strong>0</strong>", st.markup)
