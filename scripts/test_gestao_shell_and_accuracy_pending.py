@@ -126,6 +126,31 @@ with patch.object(dash,"linhas_previa_acuracia",return_value=rows):
         self.assertNotIn("S2", " ".join(details + [el.value for el in app.markdown]))
 
 
+    def test_marca_oficial_no_cabecalho_e_na_imagem(self):
+        from base64 import b64decode
+        from io import BytesIO
+        from PIL import Image, ImageChops
+        from gestao_shell import official_logo_src
+        from indicadores_pdf import _draw_logo, gerar_imagem_indicador
+
+        logo_prefix, encoded = official_logo_src().split(",", 1)
+        assets = Path(__file__).resolve().parents[1] / "login_assets"
+        self.assertEqual(logo_prefix, "data:image/svg+xml;base64")
+        self.assertEqual(b64decode(encoded), (assets / "setta-logo-oficial.svg").read_bytes())
+        with Image.open(assets / "setta-logo-oficial.png") as logo:
+            self.assertEqual(logo.mode, "RGBA")
+            self.assertAlmostEqual(logo.width / logo.height, 1816.04 / 638.72, delta=0.01)
+            self.assertIsNotNone(logo.getbbox())
+
+        art = gerar_imagem_indicador("ACURÁCIA DE ESTOQUE", [], 1)
+        base = Image.new("RGB", (380, 150), "white")
+        self.assertTrue(_draw_logo(base, box=(0, 0, 380, 150)))
+        self.assertIsNotNone(ImageChops.difference(base, Image.new("RGB", base.size, "white")).getbbox())
+        # A produção também deve desenhar o logotipo na caixa institucional, não
+        # apenas no caminho isolado do teste.
+        self.assertTrue(any(r < 100 and g < 100 and b < 100
+                            for r, g, b in art.convert("RGB").crop((2790, 128, 3400, 246)).getdata()))
+
     def test_legacy_download_is_repaired_on_reload(self):
         import importlib
         import streamlit as st

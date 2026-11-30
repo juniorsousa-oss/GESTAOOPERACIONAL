@@ -62,7 +62,7 @@ assert "render_detalhes_previa" not in next(
 )
 assert "@st.cache_data(ttl=120, max_entries=1, show_spinner=False)" in app
 assert "carregar_configuracoes.clear()" in app
-assert "def logo_sidebar_compacta(" in app
-assert "logo_visual,logo_visual_mime=logo_sidebar_compacta" in app
+assert "logo_sidebar_compacta(" not in app  # marca empacotada, sem decodificar upload a cada sessão
+assert "official_logo_src()" in source("gestao_shell.py")
 
 print("GESTAO_OPERACIONAL_PERFORMANCE_CONTRACT_OK")

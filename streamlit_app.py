@@ -116,10 +116,10 @@ _source = _source.replace(
     1,
 )
 
-_workspace_account_anchor = "period=competencia_atual, logo=logo_atual)"
+_workspace_account_anchor = "period=competencia_atual)"
 if _workspace_account_anchor not in _source:
     raise RuntimeError("Ponto da conta no cabeçalho não encontrado.")
-_source = _source.replace(_workspace_account_anchor, "period=competencia_atual, logo=logo_atual, account=_acesso_perfil)", 1)
+_source = _source.replace(_workspace_account_anchor, "period=competencia_atual, account=_acesso_perfil)", 1)
 
 _pagina_anchor = "pagina=st.session_state.pagina\n"
 _pagina_guard = '''pagina=st.session_state.pagina

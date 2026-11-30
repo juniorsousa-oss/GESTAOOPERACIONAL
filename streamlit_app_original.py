@@ -2,9 +2,7 @@ from __future__ import annotations
 from datetime import date
 import base64
 from collections import Counter, defaultdict
-from io import BytesIO
 import pandas as pd
-from PIL import Image
 import streamlit as st
 
 # Padrão SETTA: tabelas responsivas ao total de registros exibidos nos filtros.
@@ -42,7 +40,7 @@ def _setta_data_editor(data, *args, **kwargs):
 
 from supabase_client import get_client
 from indicadores_dashboard import render_indicadores
-from gestao_shell import render_sidebar_navigation, render_team_summary, render_workspace, render_workspace_style
+from gestao_shell import official_logo_src, render_sidebar_navigation, render_team_summary, render_workspace, render_workspace_style
 
 st.set_page_config(page_title="GESTÃO | SETTA", page_icon="assets/mrp_setta_icon.png", layout="wide", initial_sidebar_state="expanded")
 
@@ -97,39 +95,6 @@ def salvar_configuracoes(config):
         return sucesso
     except Exception:
         return False
-
-@st.cache_data(ttl=3600, max_entries=4, show_spinner=False)
-def logo_sidebar_compacta(logo_b64,logo_mime=None):
-    """Miniatura PNG para o menu: mantém original intacto para configurações."""
-    if not logo_b64:
-        return "", logo_mime or "image/png"
-    mime=logo_mime or "image/png"
-    if mime.lower()=="image/svg+xml" or len(logo_b64)<45000:
-        return logo_b64,mime
-    try:
-        origem=Image.open(BytesIO(base64.b64decode(logo_b64)))
-        origem.thumbnail((420,210))
-        if origem.mode not in ("RGB","RGBA"):
-            origem=origem.convert("RGBA")
-        destino=BytesIO()
-        origem.save(destino,format="PNG",optimize=True)
-        compacta=base64.b64encode(destino.getvalue()).decode("ascii")
-        return compacta,"image/png"
-    except Exception:
-        return logo_b64,mime
-
-
-@st.cache_data(show_spinner=False)
-def detectar_cor_fundo_logo(logo_b64,logo_mime=None):
-    if not logo_b64:return "#ffffff"
-    try:
-        if (logo_mime or "").lower()=="image/svg+xml":return "#ffffff"
-        imagem=Image.open(BytesIO(base64.b64decode(logo_b64))).convert("RGBA");imagem.thumbnail((160,160))
-        pixels=[(r,g,b) for r,g,b,a in imagem.getdata() if a>=220]
-        if not pixels:return "#ffffff"
-        agrupadas=[((r//16)*16,(g//16)*16,(b//16)*16) for r,g,b in pixels]
-        return "#{:02x}{:02x}{:02x}".format(*Counter(agrupadas).most_common(1)[0][0])
-    except Exception:return "#ffffff"
 
 if "config_carregada" not in st.session_state:
     st.session_state.config=carregar_configuracoes();st.session_state.config_carregada=True
@@ -278,12 +243,8 @@ pagina=st.session_state.pagina
 MESES_PT=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"]
 competencia_atual=f"{MESES_PT[date.today().month-1]}/{date.today().strftime('%y')}".upper()
 render_workspace_style(st)
-logo_atual = None
-if config.get("logo_base64"):
-    logo_visual,logo_visual_mime=logo_sidebar_compacta(config["logo_base64"], config.get("logo_mime"))
-    logo_atual = f"data:{logo_visual_mime};base64,{logo_visual}"
 render_workspace(st, page=pagina, title=txt("titulo_"+pagina), subtitle=txt("subtitulo_global"),
-                 period=competencia_atual, logo=logo_atual)
+                 period=competencia_atual)
 
 
 try:get_client();conectado=True
@@ -579,12 +540,9 @@ elif pagina=="configuracoes":
             config.update({"tema":tema,"cor_principal":cor,"estilo_botoes":estilo})
             if save_global_config():st.success("Configurações salvas.");st.rerun()
     with b:
-        arquivo=st.file_uploader("Logo da empresa",type=["png","jpg","jpeg","svg"])
-        if arquivo is not None and arquivo.size<=2*1024*1024:
-            config.update({"logo_base64":base64.b64encode(arquivo.getvalue()).decode("ascii"),"logo_name":arquivo.name,"logo_mime":arquivo.type or "image/png"})
-            if save_global_config():st.success("Logo salva.");st.rerun()
-        elif arquivo is not None:st.error("A logo deve ter no máximo 2 MB.")
-        if config.get("logo_base64"):st.markdown(f'<div class="panel"><img src="data:{config.get("logo_mime") or "image/png"};base64,{config["logo_base64"]}" style="max-width:100%;max-height:210px;object-fit:contain"></div>',unsafe_allow_html=True)
-        else:st.info("Nenhuma logo configurada.")
+        st.markdown("**Marca institucional**")
+        st.html(f'<div class="panel"><img src="{official_logo_src()}" alt="SETTA" '
+                'style="width:min(220px,100%);height:auto"></div>')
+        st.caption("A mesma marca do MRP é usada no cabeçalho e nas imagens dos indicadores.")
 
 st.markdown(f"<br><div class='muted'>{txt('rodape_linha3')}</div>",unsafe_allow_html=True)
