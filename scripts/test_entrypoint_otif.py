@@ -20,7 +20,7 @@ class EntrypointTest(TestCase):
             'if permissao(_acesso_perfil,"indicadores","editar"):\n'
             '        from indicadores_entregas_v2 import render_sincronizacao_otif\n'
             '        render_sincronizacao_otif(indicadores_dashboard_atuais.clear)\n'
-            '    render_indicadores(indicadores)',
+            '    render_indicadores(indicadores[0], erro_acuracia=indicadores[1])',
             generated,
         )
 

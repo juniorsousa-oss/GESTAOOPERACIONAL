@@ -38,10 +38,13 @@ assert '.select("id,competencia,categoria,indicador,valor,meta,unidade,observaca
 assert "indicadores=indicadores_dashboard_atuais()" in app
 assert 'on_click=_alterar_visao_indicador' in dashboard
 
+assert '.in_("chave", [ACURACIA_KEY, AJUSTES_KEY])' in accuracy
+assert "carregar_acuracia_central" not in accuracy
+assert "salvar_competencias_acuracia" not in accuracy
+
 # st.expander(expanded=False) sozinho NÃO atrasa a execução do seu corpo.
 # Cada módulo deve proteger a chamada cara com um toggle explícito.
 for code, gate, expensive in (
-    (accuracy, 'key="acuracia_apuracao_ativa"', 'state = status_acuracia_central()'),
     (otif, 'key="otif_apuracao_ativa"', 'state = status_otif_central()'),
     (history, 'key="otif_historico_ativo"', 'snapshots = listar_snapshots_otif()'),
 ):
