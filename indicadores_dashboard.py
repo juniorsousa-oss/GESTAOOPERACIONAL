@@ -17,11 +17,11 @@ from indicadores_historico import render_historico_otif
 
 
 @st.cache_data(ttl=300,show_spinner=False,max_entries=10)
-def _pdf_indicadores_cache(payload, layout_version, logo_base64=None, logo_mime=None):
+def _pdf_indicadores_cache(payload, layout_version):
     # layout_version faz parte da chave do cache para que alterações no
     # gerador de impressão nunca reutilizem imagens de layouts anteriores.
     _ = layout_version
-    return gerar_pdf_indicadores(json.loads(payload), logo_base64=logo_base64, logo_mime=logo_mime)
+    return gerar_pdf_indicadores(json.loads(payload))
 
 
 def _pct(v):
@@ -407,10 +407,8 @@ def render_indicadores(indicadores):
             dados_exportacao = dados_filtrados
 
         payload_pdf = json.dumps(dados_exportacao, ensure_ascii=False, sort_keys=True, default=str)
-        config = st.session_state.get("config") or {}
         imagens_zip = _pdf_indicadores_cache(
             payload_pdf, f"{EXPORT_LAYOUT_VERSION}|{modo_exportacao}|{mes_exportacao or 'atual'}",
-            config.get("logo_base64"), config.get("logo_mime"),
         )
         sufixo = mes_exportacao if modo_exportacao == "MÊS ESPECÍFICO" and mes_exportacao else "atual"
         with exp_btn_col:
@@ -421,7 +419,7 @@ def render_indicadores(indicadores):
                 file_name=f"indicadores_{sufixo}.zip",
                 mime="application/zip",
                 use_container_width=True,
-                type="secondary",
+                type="primary",
                 key="exportar_indicadores_imagens",
                 disabled=(modo_exportacao == "MÊS ESPECÍFICO" and not mes_exportacao),
             )

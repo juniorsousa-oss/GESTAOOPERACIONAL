@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import base64
 import unicodedata
 from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from PIL import Image, ImageDraw, ImageFont
@@ -21,7 +21,7 @@ ALIASES = {
 }
 
 # Sempre que o desenho da imagem mudar, altere esta versão para invalidar o cache.
-EXPORT_LAYOUT_VERSION = "print-official-a4-v9-periodo-corte"
+EXPORT_LAYOUT_VERSION = "print-official-a4-v10-marca-setta"
 PRINT_STANDARD = "A4_EXECUTIVO_V1"
 
 # Repara processos que ainda tenham a adaptação global legada instalada.
@@ -183,38 +183,10 @@ def _status(diff):
     return "ABAIXO DA META", RED, STATUS_BAD_BG
 
 
-def _logo_from_config():
-    """Retorna a mesma logo configurada no aplicativo/menu lateral."""
-    try:
-        cfg = st.session_state.get("config") or {}
-        return cfg.get("logo_base64"), cfg.get("logo_mime")
-    except Exception:
-        return None, None
-
-
-def _load_logo(logo_base64=None, logo_mime=None):
-    if not logo_base64:
-        logo_base64, logo_mime = _logo_from_config()
-    if not logo_base64:
-        return None
-    # O upload atual do app trabalha com imagem raster; SVG fica sem renderização
-    # na exportação até existir um conversor SVG no ambiente.
-    if str(logo_mime or "").lower() == "image/svg+xml":
-        return None
-    try:
-        raw = base64.b64decode(logo_base64)
-        logo = Image.open(BytesIO(raw)).convert("RGBA")
-        return logo
-    except Exception:
-        return None
-
-
-def _draw_logo(canvas, logo_base64=None, logo_mime=None, box=None):
-    """Desenha a logo real no canto superior direito preservando proporção."""
-    logo = _load_logo(logo_base64, logo_mime)
-    if logo is None:
-        return False
-
+def _draw_logo(canvas, box=None):
+    """Usa a versão rasterizada do mesmo SVG aprovado no MRP."""
+    with Image.open(Path(__file__).with_name("login_assets") / "setta-logo-oficial.png") as official:
+        logo = official.convert("RGBA")
     # Caixa reservada conforme esboço aprovado.
     box = box or (1325, 38, 1692, 132)
     x1, y1, x2, y2 = box
@@ -242,7 +214,7 @@ def _fit_font(draw, text, size, max_width, bold=False):
     return font
 
 
-def gerar_imagem_indicador(nome, rows, indice, logo_base64=None, logo_mime=None):
+def gerar_imagem_indicador(nome, rows, indice):
     """Arte A4 paisagem, renderizada nativamente a 300 dpi."""
     from math import ceil, isfinite
     from zoneinfo import ZoneInfo
@@ -273,7 +245,7 @@ def gerar_imagem_indicador(nome, rows, indice, logo_base64=None, logo_mime=None)
     else:
         period = "Sem histórico no período selecionado"
     _text(d, (left + 42, 278), f"Fechamento mensal  •  {period}", font=_font(42), fill=MUTED)
-    _draw_logo(im, logo_base64, logo_mime, box=(2790, 120, right, 300))
+    _draw_logo(im, box=(2790, 120, right, 300))
     d.line((left, 360, right, 360), fill=BORDER, width=2)
 
     # Os números são o foco; as quatro caixas têm a mesma malha e respiro.
@@ -371,9 +343,7 @@ def gerar_imagem_indicador(nome, rows, indice, logo_base64=None, logo_mime=None)
     return im
 
 
-def gerar_imagens_zip(indicadores, logo_base64=None, logo_mime=None):
-    if not logo_base64:
-        logo_base64, logo_mime = _logo_from_config()
+def gerar_imagens_zip(indicadores):
 
     groups = _groups(indicadores)
     buffer = BytesIO()
@@ -383,8 +353,6 @@ def gerar_imagens_zip(indicadores, logo_base64=None, logo_mime=None):
                 name,
                 rows,
                 idx,
-                logo_base64=logo_base64,
-                logo_mime=logo_mime,
             )
             png = BytesIO()
             img.save(png, format="PNG", optimize=True, dpi=(300, 300))
@@ -403,9 +371,5 @@ def gerar_imagens_zip(indicadores, logo_base64=None, logo_mime=None):
     return buffer.getvalue()
 
 
-def gerar_pdf_indicadores(indicadores, logo_base64=None, logo_mime=None) -> bytes:
-    return gerar_imagens_zip(
-        list(indicadores or []),
-        logo_base64=logo_base64,
-        logo_mime=logo_mime,
-    )
+def gerar_pdf_indicadores(indicadores) -> bytes:
+    return gerar_imagens_zip(list(indicadores or []))

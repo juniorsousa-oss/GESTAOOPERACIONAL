@@ -3,7 +3,6 @@ from base64 import b64encode
 from functools import lru_cache
 from html import escape
 from pathlib import Path
-import re
 
 _ROOT = Path(__file__).resolve().parent
 _ROUTES = {
@@ -13,11 +12,10 @@ _ROUTES = {
     "configuracoes": ("Administração", "settings"),
 }
 _ROUTE_IDS = {page: index for index, page in enumerate(_ROUTES)}
-_LOGO_DATA = re.compile(r"data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+")
 
 
 @lru_cache(maxsize=1)
-def _official_logo():
+def official_logo_src():
     logo = b64encode((_ROOT / "login_assets" / "setta-logo-oficial.svg").read_bytes()).decode("ascii")
     return f"data:image/svg+xml;base64,{logo}"
 
@@ -46,9 +44,9 @@ def render_sidebar_navigation(st, *, pages, labels):
             )
 
 
-def render_workspace(st, *, title, subtitle, period, page="equipes", account=None, logo=None):
+def render_workspace(st, *, title, subtitle, period, page="equipes", account=None):
     group = _ROUTES[page][0]
-    src = logo if logo and _LOGO_DATA.fullmatch(logo) else _official_logo()
+    src = official_logo_src()
     account = account or {}
     profile = str(account.get("perfil") or "").replace("_", " ").title()
     name = " · ".join(filter(None, (str(account.get("nome") or ""), profile)))

@@ -274,12 +274,56 @@ body:has(.gestao-v2-header) :is(.ge-task,.ge-member,.ge-team-box) {
   background:var(--setta-page)!important;border-color:var(--setta-line)!important;
 }
 body:has(.gestao-v2-header) :is(.ge-colab-role,.org-title,.meta-value) {color:var(--setta-ink)!important;}
-body:has(.gestao-v2-header) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button),
-body:has(.gestao-v2-header) [data-testid="stFormSubmitButton"] button[kind="primary"] {
-  background:#333!important;border-color:#333!important;color:white!important;
+/* Mesma hierarquia do MRP: grafite para ações, branco para auxiliares,
+   âmbar suave apenas para indicar qual visão está selecionada. */
+body:has(.gestao-v2-header) [data-testid="stMain"] :is(
+  button[data-testid^="stBaseButton-primary"], a[data-testid="stBaseLinkButton-primary"]
+) {
+  background:#333333!important;border-color:#333333!important;color:#fff!important;
 }
-body:has(.gestao-v2-header) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button) p,
-body:has(.gestao-v2-header) [data-testid="stFormSubmitButton"] button[kind="primary"] p {color:inherit!important;}
+body:has(.gestao-v2-header) [data-testid="stMain"] :is(
+  button[data-testid^="stBaseButton-primary"], a[data-testid="stBaseLinkButton-primary"]
+):where(:hover:not(:disabled):not([aria-disabled="true"])) {
+  background:#424242!important;border-color:#424242!important;color:#fff!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] :is(
+  button[data-testid^="stBaseButton-secondary"], a[data-testid="stBaseLinkButton-secondary"]
+) {
+  background:#fff!important;border-color:#767676!important;color:#333333!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] :is(
+  button[data-testid^="stBaseButton-secondary"], a[data-testid="stBaseLinkButton-secondary"]
+):where(:hover:not(:disabled):not([aria-disabled="true"])) {
+  background:#f5f5f5!important;border-color:#525252!important;color:#333333!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] :is([class*="st-key-ind_all_"],[class*="st-key-ind_month_"])
+button[data-testid="stBaseButton-primary"]:not(:disabled) {
+  background:#fff3cc!important;border-color:#8a6500!important;color:#333333!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] :is(
+  button[data-testid^="stBaseButton-primary"],button[data-testid^="stBaseButton-secondary"],
+  a[data-testid^="stBaseLinkButton-"]
+):is(:disabled,[aria-disabled="true"]) {
+  background:#efefef!important;border-color:#d2d2d2!important;color:#666!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] :is(
+  button[data-testid^="stBaseButton-primary"],button[data-testid^="stBaseButton-secondary"],
+  a[data-testid^="stBaseLinkButton-"]
+) p {color:inherit!important;}
+/* Os grupos de ações recebem seu próprio estilo no Streamlit; alinhar
+   também o expansor para não ficar com texto grafite sobre fundo escuro. */
+body:has(.gestao-v2-header) [data-testid="stMain"] [data-testid="stExpander"] details {
+  background:#fff!important;border:1px solid #b8b8b8!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] [data-testid="stExpander"] summary {
+  background:#fff!important;color:#333333!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] [data-testid="stExpander"] summary:hover {
+  background:#f5f5f5!important;
+}
+body:has(.gestao-v2-header) [data-testid="stMain"] [data-testid="stExpander"] summary :is(p,span) {
+  color:inherit!important;
+}
 body:has(.gestao-v2-header) .st-key-gestao_indicador_aba [role="radiogroup"] {
   gap:5px 16px;flex-wrap:wrap;border-bottom:1px solid var(--setta-line);padding-bottom:10px;
 }
