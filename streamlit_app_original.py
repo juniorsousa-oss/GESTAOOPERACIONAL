@@ -42,7 +42,7 @@ def _setta_data_editor(data, *args, **kwargs):
 
 from supabase_client import get_client
 from indicadores_dashboard import render_indicadores
-from gestao_shell import brand_image, render_sidebar_navigation, render_team_summary, render_workspace, render_workspace_style
+from gestao_shell import render_sidebar_navigation, render_team_summary, render_workspace, render_workspace_style
 
 st.set_page_config(page_title="GESTÃO | SETTA", page_icon="assets/mrp_setta_icon.png", layout="wide", initial_sidebar_state="expanded")
 
@@ -272,22 +272,18 @@ if "pagina" not in st.session_state:st.session_state.pagina="equipes"
 paginas_ids=["indicadores","historico","equipes","configuracoes"]
 if st.session_state.pagina=="carreira":st.session_state.pagina="equipes"
 with st.sidebar:
-    logo_b64=config.get("logo_base64")
-    if logo_b64:
-        logo_visual,logo_visual_mime=logo_sidebar_compacta(logo_b64,config.get("logo_mime"))
-        logo_bg=detectar_cor_fundo_logo(logo_visual,logo_visual_mime);logo_border="#555555"
-        logo_html=f'<img class="sidebar-logo-img" src="data:{logo_visual_mime};base64,{logo_visual}" alt="Logo SETTA">'
-    else:logo_bg="#ffffff";logo_border="#e5e8ee";logo_html=brand_image()
-    st.markdown(f'<div class="sidebar-logo-section"><div class="sidebar-logo-wrap" style="--logo-bg:{logo_bg};--logo-border:{logo_border};">{logo_html}</div></div>',unsafe_allow_html=True)
     render_sidebar_navigation(st, pages=paginas_ids, labels={_id:txt("menu_"+_id) for _id in paginas_ids})
-    st.markdown(f"<div class='sidebar-footer'>{txt('rodape_linha1')}<br>{txt('rodape_linha2')}</div>",unsafe_allow_html=True)
 
 pagina=st.session_state.pagina
 MESES_PT=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"]
 competencia_atual=f"{MESES_PT[date.today().month-1]}/{date.today().strftime('%y')}".upper()
 render_workspace_style(st)
-render_workspace(st, title=txt("titulo_"+pagina), subtitle=txt("subtitulo_global"), period=competencia_atual,
-                 pages=paginas_ids, labels={_id:txt("menu_"+_id) for _id in paginas_ids})
+logo_atual = None
+if config.get("logo_base64"):
+    logo_visual,logo_visual_mime=logo_sidebar_compacta(config["logo_base64"], config.get("logo_mime"))
+    logo_atual = f"data:{logo_visual_mime};base64,{logo_visual}"
+render_workspace(st, page=pagina, title=txt("titulo_"+pagina), subtitle=txt("subtitulo_global"),
+                 period=competencia_atual, logo=logo_atual)
 
 
 try:get_client();conectado=True

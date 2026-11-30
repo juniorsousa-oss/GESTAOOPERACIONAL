@@ -6,14 +6,13 @@
         placeholder="Digite seu usuário" autocapitalize="none" spellcheck="false" required>
     </div>
     <label for="gestao-password">Senha</label>
-    <div class="gestao-field">
+    <div class="gestao-field gestao-field-password">
       <input id="gestao-password" name="password" type="password" autocomplete="current-password"
         placeholder="Digite sua senha" required>
       <button class="gestao-show-password" type="button" aria-label="Mostrar senha" aria-controls="gestao-password" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-          <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/>
-          <circle cx="12" cy="12" r="2.5"/>
-          <path class="gestao-eye-slash" d="m4 4 16 16"/>
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path class="gestao-eye-visible" d="M.2 10a11 11 0 0119.6 0A11 11 0 01.2 10zm9.8 4a4 4 0 100-8 4 4 0 000 8zm0-2a2 2 0 110-4 2 2 0 010 4z"/>
+          <path class="gestao-eye-hidden" d="M12.81 4.36l-1.77 1.78a4 4 0 00-4.9 4.9l-2.76 2.75C2.06 12.79.96 11.49.2 10a11 11 0 0112.6-5.64zm3.8 1.85c1.33 1 2.43 2.3 3.2 3.79a11 11 0 01-12.62 5.64l1.77-1.78a4 4 0 004.9-4.9l2.76-2.75zm-.25-3.99l1.42 1.42L3.64 17.78l-1.42-1.42L16.36 2.22z"/>
         </svg>
       </button>
     </div>

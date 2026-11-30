@@ -393,11 +393,12 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             display:none !important;
           }}
 
+          /* Geometria do formulário no MRP; o formulário HTML continua nativo. */
           .gestao-native-login {{
             position:fixed;
             left:50%;
-            top:calc(50% + 60px);
-            transform:translate(-50%,-50%);
+            top:calc(50% - 49.5px);
+            transform:translateX(-50%);
             width:min(300px,calc(100vw - 68px));
             margin:0;
             z-index:20;
@@ -411,25 +412,26 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
           .gestao-native-login label {{
             display:block;
             color:#202020;
-            font-size:12px;
+            font-size:14px;
             line-height:17px;
-            font-weight:650;
-            margin:0 0 5px;
+            font-weight:400;
+            margin:0 0 8.5px;
           }}
           .gestao-native-login .gestao-field {{
+            position:relative;
             width:100%;
             height:35px;
             display:flex;
             align-items:center;
             box-sizing:border-box;
             border:1px solid #94a3b8;
-            border-radius:8px;
-            background:#f0f2f6;
-            margin-bottom:12px;
+            border-radius:10px;
+            background:#fff;
+            margin-bottom:22.5px;
           }}
           .gestao-native-login .gestao-field:focus-within {{
-            outline:2px solid #315983;
-            outline-offset:1px;
+            outline:2px solid #333333;
+            outline-offset:2px;
           }}
           .gestao-native-login input {{
             flex:1;
@@ -443,39 +445,65 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             background:#f0f2f6;
             color:#202020;
             font-size:13px;
+            font-weight:400;
+            line-height:normal;
+          }}
+          .gestao-native-login input::placeholder {{
+            color:#656565;
+            opacity:1;
           }}
           .gestao-native-login input:-webkit-autofill {{
             -webkit-text-fill-color:#202020;
             box-shadow:0 0 0 30px #f0f2f6 inset;
           }}
+          .gestao-native-login .gestao-field-password {{
+            margin-bottom:29px;
+          }}
+          .gestao-native-login .gestao-field-password input {{
+            margin-right:14px;
+            padding-right:38px;
+            border-radius:8px 0 0 8px;
+          }}
           .gestao-native-login .gestao-show-password {{
-            flex:0 0 34px;
+            position:absolute;
+            right:14px;
+            top:50%;
+            transform:translateY(-50%);
+            width:38px;
+            height:35px;
             display:grid;
             place-items:center;
-            align-self:stretch;
             padding:0;
             border:0;
-            border-radius:7px;
             background:transparent;
-            color:#475569;
+            color:#050505;
+            cursor:pointer;
           }}
-          .gestao-native-login .gestao-show-password svg {{ width:16px; height:16px; }}
-          .gestao-native-login .gestao-eye-slash {{ display:none; }}
-          .gestao-native-login [aria-pressed="true"] .gestao-eye-slash {{ display:block; }}
-          .gestao-native-login .gestao-show-password:hover {{ background:#e2e8f0; }}
+          .gestao-native-login .gestao-show-password svg {{
+            width:17px;
+            height:17px;
+            display:block;
+          }}
+          .gestao-native-login .gestao-eye-hidden,
+          .gestao-native-login [aria-pressed="true"] .gestao-eye-visible {{ display:none; }}
+          .gestao-native-login [aria-pressed="true"] .gestao-eye-hidden {{ display:block; }}
           .gestao-native-login .gestao-submit {{
+            display:block;
             width:100%;
             height:50px;
-            margin:2px 0 0;
+            margin:0;
+            padding:0;
             border-radius:10px;
             background:#ffbb00;
             border:1px solid #ffbb00;
             color:#333333;
-            font-size:13px;
-            font-weight:750;
+            font-size:16px;
+            font-weight:400;
+            line-height:25.6px;
+            cursor:pointer;
           }}
           .gestao-native-login .gestao-submit:hover {{ background:#f0af00; border-color:#f0af00; }}
-          .gestao-native-login .gestao-submit:disabled {{ opacity:.72; }}
+          .gestao-native-login .gestao-submit:disabled {{ opacity:.72; cursor:default; }}
           .gestao-native-login button:focus-visible {{ outline:2px solid #333333; outline-offset:2px; }}
           .gestao-native-login .gestao-login-error {{
             position:absolute;

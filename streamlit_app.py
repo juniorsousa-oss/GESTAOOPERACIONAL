@@ -91,16 +91,19 @@ _source = _source.replace(_old_carreira, _new_carreira, 1)
 
 _sidebar_nav_anchor = '    render_sidebar_navigation(st, pages=paginas_ids, labels={_id:txt("menu_"+_id) for _id in paginas_ids})\n'
 if _sidebar_nav_anchor not in _source:
-    # Compatibilidade se a cópia anterior de streamlit_app_original.py
-    # ainda estiver em uso durante a publicação.
-    _sidebar_nav_anchor = '    st.markdown(f\'<div class="sidebar-logo-section"><div class="sidebar-logo-wrap" style="--logo-bg:{logo_bg};--logo-border:{logo_border};">{logo_html}</div></div>\',unsafe_allow_html=True)\n'
-if _sidebar_nav_anchor not in _source:
     raise RuntimeError("Ponto da conta no menu lateral não encontrado.")
 _source = _source.replace(
     _sidebar_nav_anchor,
-    _sidebar_nav_anchor + "    render_usuario_sidebar(_acesso_perfil)\n",
+    _sidebar_nav_anchor + '    with st.container(key="gestao_sidebar_account"):\n'
+    '        render_usuario_sidebar(_acesso_perfil)\n'
+    "        st.caption(txt('rodape_linha1') + ' · ' + txt('rodape_linha2'))\n",
     1,
 )
+
+_workspace_account_anchor = "period=competencia_atual, logo=logo_atual)"
+if _workspace_account_anchor not in _source:
+    raise RuntimeError("Ponto da conta no cabeçalho não encontrado.")
+_source = _source.replace(_workspace_account_anchor, "period=competencia_atual, logo=logo_atual, account=_acesso_perfil)", 1)
 
 _pagina_anchor = "pagina=st.session_state.pagina\n"
 _pagina_guard = '''pagina=st.session_state.pagina
