@@ -12,7 +12,8 @@ import pandas as pd
 import streamlit as st
 from supabase_client import get_client
 from indicadores_historico import salvar_snapshot_otif
-from indicadores_api import carregar_otif_central, rotulo_fonte, status_otif_central, source_frame
+from indicadores_api import carregar_otif_central, ler_status_otif_central, rotulo_fonte, status_otif_central, source_frame
+from otif_atualizacao import atualizar_parcial, gravar_parcial, ler_registro
 
 INDICADOR = "ENTREGAS NO PRAZO"
 TZ_APP = ZoneInfo("America/Sao_Paulo")
@@ -850,8 +851,7 @@ def _excel_auditoria(resultado, meta):
     return output.getvalue()
 
 
-def _salvar(resultado, meta):
-    client = get_client()
+def _payload_resultado(resultado, meta):
     competencia = str(resultado["competencia"])
     status_competencia = str(resultado.get("status_competencia") or "PARCIAL").upper()
     audit_keys = [
@@ -865,6 +865,8 @@ def _salvar(resultado, meta):
         "for022_sha256", "cadastro_nome", "cadastro_sha256", "mrp_nome", "mrp_sha256",
     ]
     audit = {k: resultado[k] for k in audit_keys}
+    if "central_otif" in resultado:
+        audit["central_otif"] = resultado["central_otif"]
     payload = {
         "competencia": competencia,
         "categoria": "OPERACIONAL",
@@ -875,6 +877,14 @@ def _salvar(resultado, meta):
         "observacao": json.dumps({"origem": "otif_almox_mensal_v7", **audit}, ensure_ascii=False, separators=(",", ":")),
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
     }
+    return payload, audit
+
+
+def _salvar(resultado, meta):
+    client = get_client()
+    payload, audit = _payload_resultado(resultado, meta)
+    competencia = payload["competencia"]
+    status_competencia = audit["status_competencia"]
     existente = (
         client.table("almox_indicadores").select("id,observacao").eq("indicador", INDICADOR)
         .eq("competencia", competencia).limit(1).execute().data or []
@@ -909,6 +919,51 @@ def _salvar(resultado, meta):
     if status_competencia == "FECHADO":
         snapshot_versao = salvar_snapshot_otif(resultado, meta)
     return acao, snapshot_versao
+
+def sincronizar_otif_atual():
+    hoje = _agora_local().date()
+
+    def salvar(resultado, esperado):
+        payload, _ = _payload_resultado(resultado, _meta_mensal(hoje))
+        return gravar_parcial(get_client(), payload, esperado)
+
+    return atualizar_parcial(
+        hoje, _ultimo_dia_mes(hoje).isoformat(),
+        ler_status=ler_status_otif_central,
+        baixar=carregar_otif_central,
+        calcular=calcular_entregas_v2,
+        ler_registro=lambda competencia: ler_registro(get_client(), competencia),
+        salvar=salvar, regra=LOGIC_VERSION,
+    )
+
+
+@st.fragment(run_every="3m")
+def render_sincronizacao_otif(limpar_dashboard):
+    import time
+
+    agora = time.monotonic()
+    ultimo = st.session_state.get("otif_auto_ultimo_passo")
+    if ultimo is None or agora - ultimo >= 150:
+        st.session_state["otif_auto_ultimo_passo"] = agora
+        st.session_state["otif_auto_estado"] = sincronizar_otif_atual()
+        if st.session_state["otif_auto_estado"]["estado"] == "aplicado":
+            limpar_dashboard()
+            st.rerun()
+    status = st.session_state.get("otif_auto_estado") or {}
+    estado = status.get("estado")
+    if estado in ("aplicado", "confirmado"):
+        recibo = status["recibo"]
+        st.caption(f"OTIF atualizado pela Central · FOR022 v{recibo['versoes_fontes']['for022']} · "
+                   f"MRP publicado em {_fmt_datetime_mrp(recibo['mrp_publicado_em'])}")
+    elif estado == "aguardando_mrp":
+        st.caption("OTIF: aguardando publicação do MRP com a FOR022 vigente. Último resultado mantido.")
+    elif estado in ("falha", "alteracao_concorrente"):
+        st.warning("OTIF: nova apuração não confirmada. Último resultado válido mantido.")
+
+
+def _fmt_datetime_mrp(value):
+    return datetime.fromisoformat(value).astimezone(TZ_APP).strftime("%d/%m/%Y %H:%M")
+
 
 @st.fragment
 def render_alimentacao_entregas_v2(indicadores):
@@ -1123,4 +1178,3 @@ def render_alimentacao_entregas_v2(indicadores):
             "Gravação automática ativa: durante o mês, o mesmo registro da competência é atualizado. "
             "Ao virar o mês, a competência anterior é recalculada até o último dia, recebe status FECHADO e não pode mais ser sobrescrita pela rotina automática."
         )
-

@@ -60,13 +60,17 @@ def _meta_map(rows: list[dict], key_name: str) -> dict[str, dict]:
 
 @st.cache_data(ttl=120, show_spinner=False)
 def status_otif_central() -> dict:
+    return ler_status_otif_central()
+
+
+def ler_status_otif_central() -> dict:
     sources_resp = central_api_call(
         "source_status",
         {"keys": list(SOURCE_KEYS_OTIF)},
     )
     derived_resp = central_api_call(
         "derived_status",
-        {"keys": [DERIVED_KEY_OTIF]},
+        {"keys": [DERIVED_KEY_OTIF, "relatorio_geral_tratado"]},
     )
     sources = _meta_map(sources_resp.get("data") or [], "source_key")
     derived = _meta_map(derived_resp.get("data") or [], "base_key")
@@ -261,8 +265,8 @@ def _derived_token(meta: dict) -> str:
     )
 
 
-def carregar_otif_central() -> dict:
-    state = status_otif_central()
+def carregar_otif_central(state: dict | None = None) -> dict:
+    state = status_otif_central() if state is None else state
     if not state.get("ready"):
         ausentes = []
         for key in SOURCE_KEYS_OTIF:
@@ -387,4 +391,3 @@ def carregar_acuracia_central() -> dict:
             separators=(",", ":"),
         ),
     }
-
