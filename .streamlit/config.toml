@@ -7,3 +7,7 @@ secondaryBackgroundColor = "#ffffff"
 
 [server]
 fileWatcherType = "none"
+
+[logger]
+# Debug do ScriptRunner pode serializar dados transitórios de widgets.
+level = "info"

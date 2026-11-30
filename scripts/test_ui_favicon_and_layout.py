@@ -40,17 +40,16 @@ assert "st.markdown('</div>'" not in dashboard
 assert ".ind-kpi-label{font-size:11px" in dashboard
 assert "axis_max = max(105.0" in dashboard
 
-# Autofill nativo precisa declarar que é uma senha existente, não cadastro novo.
-assert 'key="acesso_email_login", autocomplete="username"' in access
-assert 'key="acesso_senha_login", autocomplete="current-password"' in access
-# Autofill de terceiros não deve depender de atualização atômica do st.form.
-assert 'with st.container(key="gestao_login_fields")' in access
-assert 'with st.form("form_login_gestao")' not in access
-assert 'st.button("ENTRAR", use_container_width=True, key="gestao_login_submit")' in access
-assert ".st-key-gestao_login_fields" in access
-assert 'div[data-testid="stForm"]' not in access
-assert "_habilitar_autofill_login" not in access
-assert "components.html(" not in access
+# O navegador deve reconhecer um formulário real, fora de shadow DOM/iframe.
+form = (ROOT / "login_assets/gestao_login_form.html").read_text()
+js = (ROOT / "login_assets/gestao_login_form.js").read_text()
+assert '<form ' in form and 'method="post"' in form
+assert 'name="username" type="email" autocomplete="username"' in form
+assert 'name="password" type="password" autocomplete="current-password"' in form
+assert '<button class="gestao-submit" type="submit">' in form
+assert 'new FormData(form)' in js and 'setTriggerValue("submit",' in js
+assert "localStorage" not in js and "sessionStorage" not in js
+assert "st.components.v2.component(" in access and "isolate_styles=False" in access
 assert "sign_in_with_password" in access
 
 # Nada na melhoria deve modificar lógica de acesso ou as rotinas de cálculo.

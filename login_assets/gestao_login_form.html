@@ -1,0 +1,23 @@
+<form class="gestao-native-login" method="post" autocomplete="on">
+  <fieldset disabled>
+    <label for="gestao-username">Usuário</label>
+    <div class="gestao-field">
+      <input id="gestao-username" name="username" type="email" autocomplete="username"
+        placeholder="Digite seu usuário" autocapitalize="none" spellcheck="false" required>
+    </div>
+    <label for="gestao-password">Senha</label>
+    <div class="gestao-field">
+      <input id="gestao-password" name="password" type="password" autocomplete="current-password"
+        placeholder="Digite sua senha" required>
+      <button class="gestao-show-password" type="button" aria-label="Mostrar senha" aria-controls="gestao-password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/>
+          <circle cx="12" cy="12" r="2.5"/>
+          <path class="gestao-eye-slash" d="m4 4 16 16"/>
+        </svg>
+      </button>
+    </div>
+    <button class="gestao-submit" type="submit">ENTRAR</button>
+  </fieldset>
+  <p class="gestao-login-error" role="alert"></p>
+</form>
