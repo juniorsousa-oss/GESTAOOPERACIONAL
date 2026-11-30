@@ -261,6 +261,17 @@ def carregar_imagem_login() -> str:
     return "data:image/svg+xml;base64," + raw if raw else ""
 
 
+@lru_cache(maxsize=1)
+def _login_form_component():
+    """Native same-document form so browser password managers can detect it."""
+    return st.components.v2.component(
+        "gestao_login_form",
+        html=(_ASSETS_LOGIN / "gestao_login_form.html").read_text(encoding="utf-8"),
+        js=(_ASSETS_LOGIN / "gestao_login_form.js").read_text(encoding="utf-8"),
+        isolate_styles=False,
+    )
+
+
 def render_login() -> tuple[Client | None, dict[str, Any] | None]:
     client = cliente_autenticado()
     if client is not None:
@@ -296,7 +307,7 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
           body:has(.setta-login-wrap) :is(.stApp,[data-testid="stMain"],[data-testid="stMainBlockContainer"]) {{
             background:#f0f0f0 !important; color:#333333 !important;
           }}
-          .setta-login-title, .st-key-gestao_login_fields :is(p,label,input,button) {{
+          .setta-login-title, .gestao-native-login :is(p,label,input,button) {{
             font-family:Outfit,"Source Sans Pro",system-ui,sans-serif !important;
           }}
           [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stSidebar"] {{ display:none !important; }}
@@ -382,167 +393,98 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             display:none !important;
           }}
 
-          .st-key-gestao_login_fields {{
-            position:fixed !important;
-            left:50% !important;
-            top:calc(50% + 60px) !important;
-            transform:translate(-50%,-50%) !important;
-            width:min(300px,calc(100vw - 68px)) !important;
-            height:auto !important;
-            margin:0 !important;
-            padding:0 !important;
-            box-sizing:border-box !important;
-            background:transparent !important;
-            border:0 !important;
-            border-radius:0 !important;
-            box-shadow:none !important;
-            z-index:20 !important;
+          .gestao-native-login {{
+            position:fixed;
+            left:50%;
+            top:calc(50% + 60px);
+            transform:translate(-50%,-50%);
+            width:min(300px,calc(100vw - 68px));
+            margin:0;
+            z-index:20;
           }}
-          .st-key-gestao_login_fields label {{
-            color:#202020 !important;
-            font-size:12px !important;
-            line-height:17px !important;
-            font-weight:650 !important;
-            margin-bottom:5px !important;
+          .gestao-native-login fieldset {{
+            margin:0;
+            padding:0;
+            border:0;
+            min-inline-size:0;
           }}
-          .st-key-gestao_login_fields [data-testid="stTextInput"] {{
-            width:100% !important;
-            margin-bottom:3px !important;
+          .gestao-native-login label {{
+            display:block;
+            color:#202020;
+            font-size:12px;
+            line-height:17px;
+            font-weight:650;
+            margin:0 0 5px;
           }}
-
-          .st-key-gestao_login_fields [data-baseweb="input"] {{
-            width:100% !important;
-            height:35px !important;
-            min-height:35px !important;
-            display:flex !important;
-            align-items:center !important;
-            box-sizing:border-box !important;
-            border:1px solid #94a3b8 !important;
-            border-radius:8px !important;
-            background:#f0f2f6 !important;
-            box-shadow:none !important;
-            overflow:hidden !important;
-            color:#202020 !important;
+          .gestao-native-login .gestao-field {{
+            width:100%;
+            height:35px;
+            display:flex;
+            align-items:center;
+            box-sizing:border-box;
+            border:1px solid #94a3b8;
+            border-radius:8px;
+            background:#f0f2f6;
+            margin-bottom:12px;
           }}
-          .st-key-gestao_login_fields [data-baseweb="input"]:focus-within {{
-            outline:2px solid #315983 !important;
-            outline-offset:1px !important;
+          .gestao-native-login .gestao-field:focus-within {{
+            outline:2px solid #315983;
+            outline-offset:1px;
           }}
-          .st-key-gestao_login_fields [data-baseweb="base-input"] {{
-            width:100% !important;
-            height:35px !important;
-            min-height:35px !important;
-            border:0 !important;
-            outline:0 !important;
-            box-shadow:none !important;
-            background:#f0f2f6 !important;
-            color:#202020 !important;
+          .gestao-native-login input {{
+            flex:1;
+            min-width:0;
+            height:100%;
+            padding:0 12px;
+            border:0;
+            outline:none;
+            box-shadow:none;
+            border-radius:8px;
+            background:#f0f2f6;
+            color:#202020;
+            font-size:13px;
           }}
-          .st-key-gestao_login_fields [data-baseweb="input"] > div {{
-            height:35px !important;
-            min-height:35px !important;
-            display:flex !important;
-            align-items:center !important;
-            box-sizing:border-box !important;
-            background:#f0f2f6 !important;
-            color:#202020 !important;
+          .gestao-native-login input:-webkit-autofill {{
+            -webkit-text-fill-color:#202020;
+            box-shadow:0 0 0 30px #f0f2f6 inset;
           }}
-          .st-key-gestao_login_fields input {{
-            width:100% !important;
-            height:35px !important;
-            min-height:35px !important;
-            line-height:normal !important;
-            padding:0 12px !important;
-            margin:0 !important;
-            box-sizing:border-box !important;
-            border:0 !important;
-            outline:none !important;
-            box-shadow:none !important;
-            border-radius:8px !important;
-            background:#f0f2f6 !important;
-            color:#202020 !important;
-            -webkit-text-fill-color:#202020 !important;
-            font-size:13px !important;
+          .gestao-native-login .gestao-show-password {{
+            flex:0 0 34px;
+            display:grid;
+            place-items:center;
+            align-self:stretch;
+            padding:0;
+            border:0;
+            border-radius:7px;
+            background:transparent;
+            color:#475569;
           }}
-          .st-key-gestao_login_fields [data-testid="stTextInput"] [data-baseweb="input"] button {{
-            width:38px !important;
-            min-width:38px !important;
-            height:35px !important;
-            min-height:35px !important;
-            flex:0 0 38px !important;
-            margin:0 !important;
-            padding:0 !important;
-            position:static !important;
-            top:auto !important;
-            border:0 !important;
-            border-radius:0 !important;
-            background:transparent !important;
-            color:#050505 !important;
-            box-shadow:none !important;
-            display:flex !important;
-            align-items:center !important;
-            justify-content:center !important;
-            box-sizing:border-box !important;
+          .gestao-native-login .gestao-show-password svg {{ width:16px; height:16px; }}
+          .gestao-native-login .gestao-eye-slash {{ display:none; }}
+          .gestao-native-login [aria-pressed="true"] .gestao-eye-slash {{ display:block; }}
+          .gestao-native-login .gestao-show-password:hover {{ background:#e2e8f0; }}
+          .gestao-native-login .gestao-submit {{
+            width:100%;
+            height:50px;
+            margin:2px 0 0;
+            border-radius:10px;
+            background:#ffbb00;
+            border:1px solid #ffbb00;
+            color:#333333;
+            font-size:13px;
+            font-weight:750;
           }}
-          .st-key-gestao_login_fields [data-testid="stTextInput"] [data-baseweb="input"] button:hover {{
-            background:transparent !important;
-            border:0 !important;
-            color:#050505 !important;
+          .gestao-native-login .gestao-submit:hover {{ background:#f0af00; border-color:#f0af00; }}
+          .gestao-native-login .gestao-submit:disabled {{ opacity:.72; }}
+          .gestao-native-login button:focus-visible {{ outline:2px solid #333333; outline-offset:2px; }}
+          .gestao-native-login .gestao-login-error {{
+            position:absolute;
+            width:100%;
+            margin-top:12px;
+            color:#a02020;
+            font-size:13px;
           }}
-          .st-key-gestao_login_fields [data-testid="stTextInput"] [data-baseweb="input"] button svg {{
-            width:17px !important;
-            height:17px !important;
-            margin:0 !important;
-            display:block !important;
-          }}
-          .st-key-gestao_login_fields input::placeholder {{
-            color:#656565 !important;
-            opacity:1 !important;
-          }}
-          .st-key-gestao_login_fields input:focus {{
-            outline:none !important;
-            border:0 !important;
-            box-shadow:none !important;
-            background:#f0f2f6 !important;
-            color:#202020 !important;
-            -webkit-text-fill-color:#202020 !important;
-          }}
-          .st-key-gestao_login_fields input:-webkit-autofill,
-          .st-key-gestao_login_fields input:-webkit-autofill:hover,
-          .st-key-gestao_login_fields input:-webkit-autofill:focus {{
-            -webkit-box-shadow:0 0 0 1000px #f0f2f6 inset !important;
-            -webkit-text-fill-color:#202020 !important;
-          }}
-
-          .st-key-gestao_login_fields [data-testid="stButton"] button {{
-            position:static !important;
-            width:100% !important;
-            height:50px !important;
-            min-height:50px !important;
-            margin:10px 0 0 !important;
-            padding:0 !important;
-            box-sizing:border-box !important;
-            border-radius:10px !important;
-            background:#ffbb00 !important;
-            border:1px solid #ffbb00 !important;
-            color:#333333 !important;
-            font-size:13px !important;
-            font-weight:750 !important;
-            display:flex !important;
-            align-items:center !important;
-            justify-content:center !important;
-          }}
-          .st-key-gestao_login_fields [data-testid="stButton"] button:hover {{
-            background:#f0af00 !important;
-            border-color:#f0af00 !important;
-          }}
-          .st-key-gestao_login_fields [data-testid="stButton"] button p {{
-            color:inherit !important;
-          }}
-          .st-key-gestao_login_fields [data-testid="stButton"] button:focus-visible {{
-            outline:2px solid #333333 !important;
-            outline-offset:2px !important;
-          }}
+          .gestao-native-login .gestao-login-error:empty {{ display:none; }}
 
           div[data-testid="stAlert"] {{
             position:fixed !important;
@@ -559,7 +501,7 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
               width:min(360px,calc(100vw - 20px)) !important;
               height:500px !important;
             }}
-            .st-key-gestao_login_fields {{
+            .gestao-native-login {{
               width:min(312px,calc(100vw - 56px)) !important;
             }}
             div[data-testid="stAlert"] {{
@@ -577,29 +519,24 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
         unsafe_allow_html=True,
     )
 
-    # O Streamlit agrupa widgets de st.form em uma atualização única. Alguns
-    # gerenciadores de senhas preenchem o DOM sem sincronizar os dois valores
-    # com o estado desse formulário. Usar inputs nativos independentes
-    # mantém a sincronização por campo, sem interceptar nem persistir senhas.
-    # autocomplete é um indicativo ao navegador; o usuário decide se salva.
-    with st.container(key="gestao_login_fields"):
-        email = st.text_input(
-            "Usuário", placeholder="Digite seu usuário",
-            key="acesso_email_login", autocomplete="username",
-        )
-        senha = st.text_input(
-            "Senha", type="password", placeholder="Digite sua senha",
-            key="acesso_senha_login", autocomplete="current-password",
-        )
-        entrar = st.button("ENTRAR", use_container_width=True, key="gestao_login_submit")
-
-    if entrar:
-        client, erro = autenticar(email, senha)
-        if erro:
-            st.error("Não foi possível entrar. Verifique usuário e senha.")
-        elif client is not None:
-            obter_ou_criar_perfil(client)
-            st.rerun()
+    retry_key = "_gestao_login_retry"
+    retry = st.session_state.get(retry_key, 0)
+    submission = _login_form_component()(
+        key="gestao_login_nativo",
+        data={"retry": retry},
+        on_submit_change=lambda: None,
+    ).submit
+    if isinstance(submission, dict):
+        email = submission.get("email")
+        senha = submission.get("password")
+        if isinstance(email, str) and email.strip() and isinstance(senha, str) and senha:
+            client, erro = autenticar(email.strip(), senha)
+            if not erro and client is not None:
+                st.session_state.pop(retry_key, None)
+                obter_ou_criar_perfil(client)
+                st.rerun()
+        st.session_state[retry_key] = retry + 1
+        st.rerun()
 
     st.stop()
 
