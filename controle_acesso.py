@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
+from functools import lru_cache
+import base64
+
 import os
 import time
 from typing import Any
@@ -240,23 +244,21 @@ def limpar_sessao() -> None:
 
 
 
-@st.cache_data(ttl=600, max_entries=1, show_spinner=False)
-def carregar_imagem_login() -> str:
-    """Evita baixar a mesma imagem em cada digitação no login."""
+_ASSETS_LOGIN = Path(__file__).resolve().parent / "login_assets"
+
+
+@lru_cache(maxsize=2)
+def _asset_login_b64(filename: str) -> str:
     try:
-        publico = criar_cliente_sessao()
-        resultado = (
-            publico.table("mrp_app_config")
-            .select("login_image_data")
-            .eq("id", 1)
-            .limit(1)
-            .execute()
-        )
-        if resultado.data:
-            return str(resultado.data[0].get("login_image_data") or "")
-    except Exception:
-        pass
-    return ""
+        return base64.b64encode((_ASSETS_LOGIN / filename).read_bytes()).decode("ascii")
+    except OSError:
+        return ""
+
+
+def carregar_imagem_login() -> str:
+    """Mesmo SVG oficial homologado no MRP, servido localmente."""
+    raw = _asset_login_b64("setta-logo-oficial.svg")
+    return "data:image/svg+xml;base64," + raw if raw else ""
 
 
 def render_login() -> tuple[Client | None, dict[str, Any] | None]:
@@ -271,12 +273,12 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             st.rerun()
         st.stop()
 
-    # Reaproveita a mesma imagem de login configurada no MRP para manter
-    # identidade visual consistente entre os aplicativos.
+    # SVG e fonte oficiais idênticos aos usados pelo MRP.
     image = carregar_imagem_login()
+    font = _asset_login_b64("outfit-latin.woff2")
 
     image_html = (
-        f'<div class="setta-login-image"><img src="{image}" /></div>'
+        f'<div class="setta-login-image"><img src="{image}" alt="SETTA" /></div>'
         if image
         else '<div class="setta-login-image setta-login-image-empty"><div>Setta</div></div>'
     )
@@ -284,7 +286,19 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
     st.markdown(
         f"""
         <style>
-          .stApp {{ background:#ffffff !important; color:#202020 !important; }}
+          @font-face {{
+            font-family:Outfit;
+            src:url(data:font/woff2;base64,{font}) format("woff2");
+            font-style:normal;
+            font-weight:100 900;
+            font-display:swap;
+          }}
+          body:has(.setta-login-wrap) :is(.stApp,[data-testid="stMain"],[data-testid="stMainBlockContainer"]) {{
+            background:#f0f0f0 !important; color:#333333 !important;
+          }}
+          .setta-login-title, .st-key-gestao_login_fields :is(p,label,input,button) {{
+            font-family:Outfit,"Source Sans Pro",system-ui,sans-serif !important;
+          }}
           [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stSidebar"] {{ display:none !important; }}
           .block-container {{ max-width:100% !important; min-height:100vh !important; height:100vh !important; padding:0 !important; margin:0 !important; position:relative !important; overflow:hidden !important; }}
 
@@ -294,15 +308,15 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             left:50% !important;
             top:50% !important;
             transform:translate(-50%,-50%) !important;
-            width:400px !important;
+            width:min(400px,calc(100vw - 28px)) !important;
             height:500px !important;
             margin:0 !important;
             padding:0 !important;
             box-sizing:border-box !important;
             background:#fff !important;
-            border:1px solid rgba(0,0,0,.13) !important;
-            border-radius:26px !important;
-            box-shadow:0 18px 48px rgba(0,0,0,.16) !important;
+            border:1px solid #dbe3eb !important;
+            border-radius:16px !important;
+            box-shadow:0 10px 30px rgba(15,23,42,.09) !important;
             overflow:visible !important;
             z-index:10 !important;
           }}
@@ -373,7 +387,7 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             left:50% !important;
             top:calc(50% + 60px) !important;
             transform:translate(-50%,-50%) !important;
-            width:300px !important;
+            width:min(300px,calc(100vw - 68px)) !important;
             height:auto !important;
             margin:0 !important;
             padding:0 !important;
@@ -403,12 +417,16 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             display:flex !important;
             align-items:center !important;
             box-sizing:border-box !important;
-            border:2px solid #050505 !important;
+            border:1px solid #94a3b8 !important;
             border-radius:8px !important;
             background:#f0f2f6 !important;
             box-shadow:none !important;
             overflow:hidden !important;
             color:#202020 !important;
+          }}
+          .st-key-gestao_login_fields [data-baseweb="input"]:focus-within {{
+            outline:2px solid #315983 !important;
+            outline-offset:1px !important;
           }}
           .st-key-gestao_login_fields [data-baseweb="base-input"] {{
             width:100% !important;
@@ -478,7 +496,7 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             display:block !important;
           }}
           .st-key-gestao_login_fields input::placeholder {{
-            color:#a6adb8 !important;
+            color:#656565 !important;
             opacity:1 !important;
           }}
           .st-key-gestao_login_fields input:focus {{
@@ -505,10 +523,9 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             padding:0 !important;
             box-sizing:border-box !important;
             border-radius:10px !important;
-            background:#333333 !important;
-            border:1px solid #333333 !important;
-            border-bottom:4px solid #ffbb00 !important;
-            color:#fff !important;
+            background:#ffbb00 !important;
+            border:1px solid #ffbb00 !important;
+            color:#333333 !important;
             font-size:13px !important;
             font-weight:750 !important;
             display:flex !important;
@@ -516,12 +533,15 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             justify-content:center !important;
           }}
           .st-key-gestao_login_fields [data-testid="stButton"] button:hover {{
-            background:#424242 !important;
-            border-color:#424242 !important;
-            border-bottom-color:#ffbb00 !important;
+            background:#f0af00 !important;
+            border-color:#f0af00 !important;
           }}
           .st-key-gestao_login_fields [data-testid="stButton"] button p {{
-            color:#fff !important;
+            color:inherit !important;
+          }}
+          .st-key-gestao_login_fields [data-testid="stButton"] button:focus-visible {{
+            outline:2px solid #333333 !important;
+            outline-offset:2px !important;
           }}
 
           div[data-testid="stAlert"] {{
@@ -529,21 +549,21 @@ def render_login() -> tuple[Client | None, dict[str, Any] | None]:
             left:50% !important;
             top:calc(50% + 270px) !important;
             transform:translateX(-50%) !important;
-            width:400px !important;
+            width:min(400px,calc(100vw - 28px)) !important;
             box-sizing:border-box !important;
             z-index:30 !important;
           }}
 
           @media (max-width:480px) {{
             .setta-login-wrap {{
-              width:360px !important;
+              width:min(360px,calc(100vw - 20px)) !important;
               height:500px !important;
             }}
             .st-key-gestao_login_fields {{
-              width:312px !important;
+              width:min(312px,calc(100vw - 56px)) !important;
             }}
             div[data-testid="stAlert"] {{
-              width:360px !important;
+              width:min(360px,calc(100vw - 20px)) !important;
             }}
           }}
         </style>
