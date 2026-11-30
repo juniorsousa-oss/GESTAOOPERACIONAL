@@ -8,13 +8,18 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from gestao_shell import render_workspace, render_team_summary
-from indicadores_dashboard import _chart, _chart_axis, _pending_accuracy_months
+from indicadores_dashboard import _chart, _chart_axis, _pending_accuracy_months, _prepare_rows
+from indicadores_acuracia import linhas_previa_acuracia
 
 
 class _Streamlit:
     session_state = {"config": {"tema": "Padrão SETTA"}}
+
+    def __init__(self):
+        self.markup = ""
+
     def markdown(self, markup, unsafe_allow_html=False):
-        self.markup = markup
+        self.markup += markup
 
     def plotly_chart(self, fig, **kwargs):
         self.fig = fig
@@ -51,6 +56,25 @@ class ShellAndAccuracy(TestCase):
         self.assertEqual(_pending_accuracy_months([], date(2026,12,1)), ["2026-11","2026-12"])
         self.assertEqual(_chart_axis([], ["2026-11"]), ([], ["NOV/2026 · PENDENTE"], [0]))
 
+
+    def test_approved_preview_and_official_are_kept_separate(self):
+        st = _Streamlit()
+        october = {"competencia": "2026-10-31", "valor": 97.16, "meta": 96.50}
+        record = {"armazem": "S2", "criterio": "kardex_subgrupo_ajuste_de_estoque",
+                  "codigos_saldo_positivo": 4356, "movimentos_ajuste": 77, "data_corte": "2026-11-26"}
+        [partial] = linhas_previa_acuracia([october], {"2026-11": record}, now=date(2026, 11, 30))
+        self.assertEqual(partial["valor"], 98.23)
+        self.assertEqual(partial["competencia"], "2026-11-26")
+        with patch("indicadores_dashboard.st", st):
+            _chart(_prepare_rows([october, partial], "month"), "ACURÁCIA DE ESTOQUE", "acuracia")
+        self.assertEqual(tuple(st.fig.data[0].y), (97.16, 98.23))
+        self.assertEqual(tuple(st.fig.data[1].y), (96.5, None))
+        self.assertEqual(tuple(st.fig.data[0].marker.color), ("#ffbb00", "#537898"))
+        self.assertIn("NOV/2026 · PARCIAL", st.fig.layout.xaxis.ticktext)
+        official = {"competencia": "2026-11-30", "valor": 98.30}
+        self.assertEqual(linhas_previa_acuracia([official], {"2026-11": record}, now=date(2026, 11, 30)), [])
+        self.assertEqual(linhas_previa_acuracia([], {"2026-11": {**record,"armazem":"E2"}}, now=date(2026, 11, 30)), [])
+        self.assertEqual(linhas_previa_acuracia([], {"2026-11": record}, now=date(2026, 11, 25)), [])
 
     def test_indicator_navigation_and_no_action_side_effects(self):
         from streamlit.testing.v1 import AppTest

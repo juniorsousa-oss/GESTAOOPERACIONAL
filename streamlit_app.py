@@ -89,12 +89,16 @@ if _old_carreira not in _source:
     raise RuntimeError("Ponto de inicialização do menu lateral não encontrado.")
 _source = _source.replace(_old_carreira, _new_carreira, 1)
 
-_logo_anchor = "    st.markdown(f'<div class=\"sidebar-logo-section\"><div class=\"sidebar-logo-wrap\" style=\"--logo-bg:{logo_bg};--logo-border:{logo_border};\">{logo_html}</div></div>',unsafe_allow_html=True)\n"
-if _logo_anchor not in _source:
-    raise RuntimeError("Ponto da logo lateral não encontrado.")
+_sidebar_nav_anchor = '    render_sidebar_navigation(st, pages=paginas_ids, labels={_id:txt("menu_"+_id) for _id in paginas_ids})\n'
+if _sidebar_nav_anchor not in _source:
+    # Compatibilidade se a cópia anterior de streamlit_app_original.py
+    # ainda estiver em uso durante a publicação.
+    _sidebar_nav_anchor = '    st.markdown(f\'<div class="sidebar-logo-section"><div class="sidebar-logo-wrap" style="--logo-bg:{logo_bg};--logo-border:{logo_border};">{logo_html}</div></div>\',unsafe_allow_html=True)\n'
+if _sidebar_nav_anchor not in _source:
+    raise RuntimeError("Ponto da conta no menu lateral não encontrado.")
 _source = _source.replace(
-    _logo_anchor,
-    _logo_anchor + "    render_usuario_sidebar(_acesso_perfil)\n",
+    _sidebar_nav_anchor,
+    _sidebar_nav_anchor + "    render_usuario_sidebar(_acesso_perfil)\n",
     1,
 )
 

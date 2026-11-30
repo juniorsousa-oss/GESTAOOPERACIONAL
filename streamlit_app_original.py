@@ -42,7 +42,7 @@ def _setta_data_editor(data, *args, **kwargs):
 
 from supabase_client import get_client
 from indicadores_dashboard import render_indicadores
-from gestao_shell import render_team_summary, render_workspace, render_workspace_style
+from gestao_shell import brand_image, render_sidebar_navigation, render_team_summary, render_workspace, render_workspace_style
 
 st.set_page_config(page_title="GESTÃO | SETTA", page_icon="assets/mrp_setta_icon.png", layout="wide", initial_sidebar_state="expanded")
 
@@ -151,10 +151,6 @@ st.markdown(f"""
 #MainMenu,footer{{visibility:hidden}}
 header[data-testid="stHeader"]{{display:block!important;height:32px!important;min-height:32px!important;background:#242424!important;border-bottom:1px solid #424242!important}}
 [data-testid="stToolbar"]{{display:flex!important;align-items:center!important;justify-content:flex-end!important;height:32px!important;background:#242424!important}}
-button[data-testid="stSidebarCollapseButton"]{{display:flex!important;visibility:visible!important;pointer-events:auto!important}}
-section[data-testid="stSidebar"]{{background:{SIDEBAR_BG}!important;border-right:1px solid {BORDER};width:260px!important;min-width:260px!important;max-width:260px!important;flex:0 0 260px!important;overflow:hidden!important}}
-section[data-testid="stSidebar"]>div:first-child{{width:260px!important;min-width:260px!important;max-width:260px!important;box-sizing:border-box!important;padding:0 9px 16px;overflow:hidden!important}}
-section[data-testid="stSidebar"][aria-expanded="false"]{{width:0!important;min-width:0!important;max-width:0!important;flex-basis:0!important}}
 .stApp{{background:{APP_BG};color:{TEXT}}}.block-container{{max-width:1500px;padding:8px 34px 50px}}
 .hero{{display:flex;justify-content:space-between;align-items:center;gap:24px;margin:10px 0 24px;padding:20px 22px;border:1px solid {BORDER};border-radius:16px;background:linear-gradient(145deg,{PANEL},#242424);box-sizing:border-box;min-height:112px}}.hero h1{{margin:0;font-family:{fontes["titulo"]},sans-serif;font-size:30px;line-height:1.1;font-weight:900;color:{TEXT};text-transform:uppercase;letter-spacing:.3px}}.hero p,.muted{{font-family:{fontes["subtitulo"]},sans-serif;color:{MUTED}}}.hero p{{margin:8px 0 0;font-size:14px;line-height:1.4}}.period{{background:{PRIMARY};color:#111;padding:12px 18px;border-radius:10px;font-weight:900;text-transform:uppercase;white-space:nowrap;font-size:14px}}
 .section{{color:{PRIMARY};font-size:14px;font-weight:900;letter-spacing:1px;text-transform:uppercase;margin:22px 0 10px}}
@@ -162,15 +158,7 @@ section[data-testid="stSidebar"][aria-expanded="false"]{{width:0!important;min-w
 .notice{{padding:12px 14px;border-left:3px solid {PRIMARY};background:{PANEL};color:{MUTED};border-radius:7px;font-size:11px}}
 div[data-testid="stMetric"]{{background:linear-gradient(145deg,{PANEL},#242424);border:1px solid {BORDER};padding:15px;border-radius:12px}}
 [data-testid="stButton"] button[kind="primary"]{{color:#111!important;background:{PRIMARY}!important;border-color:{PRIMARY}!important}}[data-testid="stButton"] button[kind="primary"] p{{color:#111!important}}
-/* SIDEBAR: somente nomes, sem ícones, e 20px menos altura/espacamento */
-[data-testid="stSidebar"] .stButton{{margin:0!important}}
-[data-testid="stSidebar"] .stButton>button{{width:100%;min-height:42px!important;height:42px!important;border-radius:12px;border:1px solid transparent;background:transparent;color:{TEXT}!important;font-family:{fontes["menu"]},sans-serif;font-size:14px;font-weight:900;text-align:left;padding:0 14px 0 18px;box-shadow:none;position:relative}}
-[data-testid="stSidebar"] .stButton>button p{{color:inherit!important;margin:0!important;text-align:left!important;width:100%!important;display:block!important}} [data-testid="stSidebar"] .stButton>button>div{{width:100%!important;justify-content:flex-start!important}}
-[data-testid="stSidebar"] div.st-key-menu_dashboard button p::before,[data-testid="stSidebar"] div.st-key-menu_indicadores button p::before,[data-testid="stSidebar"] div.st-key-menu_historico button p::before,[data-testid="stSidebar"] div.st-key-menu_equipes button p::before,[data-testid="stSidebar"] div.st-key-menu_carreira button p::before,[data-testid="stSidebar"] div.st-key-menu_configuracoes button p::before{{display:none!important;content:none!important}}
-[data-testid="stSidebar"] div.st-key-menu_dashboard button::after,[data-testid="stSidebar"] div.st-key-menu_indicadores button::after,[data-testid="stSidebar"] div.st-key-menu_historico button::after,[data-testid="stSidebar"] div.st-key-menu_equipes button::after,[data-testid="stSidebar"] div.st-key-menu_carreira button::after,[data-testid="stSidebar"] div.st-key-menu_configuracoes button::after{{content:"›";position:absolute;right:15px;top:50%;transform:translateY(-50%);font-size:24px;color:#9aa39f}}
-[data-testid="stSidebar"] div.st-key-menu_dashboard button[kind="primary"]::after,[data-testid="stSidebar"] div.st-key-menu_indicadores button[kind="primary"]::after,[data-testid="stSidebar"] div.st-key-menu_historico button[kind="primary"]::after,[data-testid="stSidebar"] div.st-key-menu_equipes button[kind="primary"]::after,[data-testid="stSidebar"] div.st-key-menu_carreira button[kind="primary"]::after,[data-testid="stSidebar"] div.st-key-menu_configuracoes button[kind="primary"]::after{{color:{PRIMARY}}}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]{{background:rgba(255,212,61,.085)!important;color:{PRIMARY}!important;border-left:4px solid {PRIMARY}}}
-.sidebar-logo-section{{width:100%;display:flex;flex-direction:column;align-items:center;margin:-24px 0 8px;padding:0 0 9px;border-bottom:1px solid {BORDER}}}.sidebar-logo-wrap{{width:190px;height:82px;display:flex;justify-content:center;align-items:center;background:var(--logo-bg);border:1px solid var(--logo-border);border-radius:12px;overflow:hidden}}.sidebar-logo-img{{display:block;width:100%;height:100%;object-fit:contain;margin:auto}}.sidebar-logo-placeholder{{width:176px;height:68px;display:flex;align-items:center;justify-content:center;text-align:center;color:#6b7280;background:#fff;border-radius:8px;font-size:11px;line-height:1.4}}.sidebar-footer{{margin:12px 5px 0;padding-top:12px;border-top:1px solid {BORDER};color:{MUTED};font-size:10px;line-height:1.6}}
+.sidebar-footer{{margin:12px 5px 0;padding-top:12px;border-top:1px solid {BORDER};color:{MUTED};font-size:10px;line-height:1.6}}
 .ge-tabs-note{{color:#a4ada8;font-size:14px;margin:0 0 16px 2px;line-height:1.45}}
 .ge-kpi{{background:linear-gradient(145deg,#303030,#242424);border:1px solid #4f4f4f;border-radius:15px;padding:19px 21px;min-height:112px}}.ge-kpi .label{{font-size:12px;color:#9ba49f;text-transform:uppercase;letter-spacing:1px;font-weight:800}}.ge-kpi .value{{font-size:36px;line-height:1.05;font-weight:900;color:#f4f5f4;margin-top:9px}}.ge-kpi .sub{{font-size:12px;color:#ffbb00;margin-top:8px}}
 /* IMAGEM 02: títulos dos dois painéis sem balões desproporcionais */
@@ -248,11 +236,11 @@ def indicadores_dashboard_atuais():
               .select("id,competencia,categoria,indicador,valor,meta,unidade,observacao")
               .order("competencia",desc=True).limit(500).execute().data or [])
     try:
-        snapshots, confirmacoes = carregar_acuracia_fechamento(client)
-        return integrar_acuracia_fechamento(locais, snapshots, confirmacoes), False
+        snapshots, confirmacoes, previas = carregar_acuracia_fechamento(client, incluir_previas=True)
+        return integrar_acuracia_fechamento(locais, snapshots, confirmacoes), False, previas
     except Exception:
         # Não reapresentar uma parcial não confirmada como se fosse oficial.
-        return integrar_acuracia_fechamento(locais, {}, {}), True
+        return integrar_acuracia_fechamento(locais, {}, {}), True, {}
 def df(data):return pd.DataFrame(data) if data else pd.DataFrame()
 
 def foto_html(c,tamanho=72):
@@ -289,19 +277,17 @@ with st.sidebar:
         logo_visual,logo_visual_mime=logo_sidebar_compacta(logo_b64,config.get("logo_mime"))
         logo_bg=detectar_cor_fundo_logo(logo_visual,logo_visual_mime);logo_border="#555555"
         logo_html=f'<img class="sidebar-logo-img" src="data:{logo_visual_mime};base64,{logo_visual}" alt="Logo SETTA">'
-    else:logo_bg="#101513" if not IS_LIGHT else "#ffffff";logo_border="#e5e7eb";logo_html='<div class="sidebar-logo-placeholder">SUA LOGO AQUI<br>Configure em Configurações</div>'
+    else:logo_bg="#ffffff";logo_border="#e5e8ee";logo_html=brand_image()
     st.markdown(f'<div class="sidebar-logo-section"><div class="sidebar-logo-wrap" style="--logo-bg:{logo_bg};--logo-border:{logo_border};">{logo_html}</div></div>',unsafe_allow_html=True)
-    for _id in paginas_ids:
-        ativo=st.session_state.pagina==_id
-        if st.button(txt("menu_"+_id).upper(),use_container_width=True,type="primary" if ativo else "secondary",key=f"menu_{_id}"):
-            st.session_state.pagina=_id;st.rerun()
+    render_sidebar_navigation(st, pages=paginas_ids, labels={_id:txt("menu_"+_id) for _id in paginas_ids})
     st.markdown(f"<div class='sidebar-footer'>{txt('rodape_linha1')}<br>{txt('rodape_linha2')}</div>",unsafe_allow_html=True)
 
 pagina=st.session_state.pagina
 MESES_PT=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"]
 competencia_atual=f"{MESES_PT[date.today().month-1]}/{date.today().strftime('%y')}".upper()
 render_workspace_style(st)
-render_workspace(st, title=txt("titulo_"+pagina), subtitle=txt("subtitulo_global"), period=competencia_atual)
+render_workspace(st, title=txt("titulo_"+pagina), subtitle=txt("subtitulo_global"), period=competencia_atual,
+                 pages=paginas_ids, labels={_id:txt("menu_"+_id) for _id in paginas_ids})
 
 
 try:get_client();conectado=True

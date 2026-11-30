@@ -38,7 +38,7 @@ assert '.select("id,competencia,categoria,indicador,valor,meta,unidade,observaca
 assert "indicadores=indicadores_dashboard_atuais()" in app
 assert 'on_click=_alterar_visao_indicador' in dashboard
 
-assert '.in_("chave", [ACURACIA_KEY, AJUSTES_KEY])' in accuracy
+assert 'keys = [ACURACIA_KEY, AJUSTES_KEY]' in accuracy and '.in_("chave", keys)' in accuracy
 assert "carregar_acuracia_central" not in accuracy
 assert "salvar_competencias_acuracia" not in accuracy
 

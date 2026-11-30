@@ -1,6 +1,8 @@
-/* O shell autenticado adota a hierarquia do MRP. O login tem CSS próprio. */
+/* MRP SETTA: centered white logo card, real top navigation and native lateral drawer. */
 body:has(.gestao-workspace-head) {
-  background:#f0f0f0;
+  --setta-page:#f4f7fb; --setta-panel:#fff; --setta-sidebar:#fff;
+  --setta-line:#e5e8ee; --setta-ink:#111827; --setta-muted:#667085;
+  --setta-hover:#f8fafc; --gestao-nav-accent:#ef4444;
 }
 body:has(.gestao-workspace-head) :is(.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"]) {
   background:var(--setta-page)!important;
@@ -16,56 +18,87 @@ body:has(.gestao-workspace-head) [data-testid="stHeader"] button { pointer-event
 body:has(.gestao-workspace-head) [data-testid="stToolbarActions"],
 body:has(.gestao-workspace-head) [data-testid="stDecoration"] {display:none!important;}
 body:has(.gestao-workspace-head) [data-testid="stMainBlockContainer"] {
-  width:100%!important;max-width:none!important;
-  padding:3.4rem clamp(16px,3.15vw,48px) 3rem!important;margin:0!important;
+  box-sizing:border-box;width:100%!important;max-width:none!important;
+  padding:3.2rem 2.7rem 3rem!important;margin:0!important;
 }
 body:has(.gestao-workspace-head) [data-testid="stSidebar"] {
-  position:fixed!important;z-index:2010!important;inset:0 auto 0 0;
-  height:100dvh!important;padding-top:6px;overflow:hidden!important;
-  box-shadow:6px 0 26px #0f172a19;
-}
-body:has(.gestao-workspace-head) [data-testid="stSidebar"][aria-expanded="true"] {
-  width:min(288px,calc(100vw - 28px))!important;
-  min-width:0!important;max-width:288px!important;
-}
-body:has(.gestao-workspace-head) [data-testid="stSidebar"]>div:first-child {
-  max-width:100%!important;width:100%!important;min-width:0!important;
+  background:#fff!important;border-right:1px solid #e8ebf0!important;
 }
 body:has(.gestao-workspace-head) [data-testid="stSidebarContent"] {overflow-y:auto!important;}
-body:has(.gestao-workspace-head) [data-testid="stSidebarCollapsedControl"] button,
-body:has(.gestao-workspace-head) [data-testid="stExpandSidebarButton"] {
-  background:#fff!important;color:#333!important;border:1px solid #e1e1e1!important;
-  border-radius:9px!important;pointer-events:auto!important;
+body:has(.gestao-workspace-head) [data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:3px;}
+body:has(.gestao-workspace-head) :is([data-testid="stSidebarCollapsedControl"] button,button[data-testid="stExpandSidebarButton"],button[data-testid="stSidebarCollapseButton"]) {
+  background:#fff!important;color:#111827!important;border:1px solid #e5e8ee!important;
+  border-radius:10px!important;pointer-events:auto!important;min-width:42px;min-height:40px;
+  box-shadow:0 2px 9px #0f172a1f;
 }
-body:has(.gestao-workspace-head) [data-testid="stSidebar"] .stButton>button[kind="primary"] {
-  border:1px solid var(--setta-line)!important;border-left:4px solid #ffbb00!important;
-  border-radius:8px!important;background:var(--setta-hover)!important;
+body:has(.gestao-workspace-head) .sidebar-logo-section {
+  display:flex;justify-content:center;width:100%;padding:14px 16px;margin:0 0 19px;
+  background:#f8fafc;border:1px solid #e5e8ee!important;border-radius:12px;
+}
+.sidebar-logo-wrap{display:flex;justify-content:center;width:100%;min-height:45px;}
+.sidebar-logo-wrap img{width:auto;max-width:135px;max-height:48px;object-fit:contain;}
+.gestao-sidebar-label {
+  margin:0 0 6px;color:#374151;font-size:12px;font-weight:800;letter-spacing:.055em;
+}
+.st-key-gestao_top_navigation {
+  width:100%;padding:6px;background:#fff;border:1px solid #e5e8ee;border-radius:12px;
+  box-shadow:0 3px 12px #0f172a09;
+}
+body:has(.gestao-workspace-head) :is(.st-key-gestao_top_navigation,[class*="st-key-gestao_side_nav_"]) button{
+  position:relative;border:1px solid transparent!important;min-height:42px!important;
+  padding:0 12px!important;border-radius:10px!important;color:#374151!important;
+  background:transparent!important;box-shadow:none!important;
+}
+body:has(.gestao-workspace-head) [class*="st-key-gestao_side_nav_"] button {
+  justify-content:flex-start!important;text-align:left!important;padding-left:24px!important;
+}
+body:has(.gestao-workspace-head) :is(.st-key-gestao_top_navigation,[class*="st-key-gestao_side_nav_"]) button p {
+  color:inherit!important;font-size:13px!important;font-weight:650!important;line-height:1.2!important;
+}
+body:has(.gestao-workspace-head) :is(.st-key-gestao_top_navigation,[class*="st-key-gestao_side_nav_"]) button:hover {
+  background:#f8fafc!important;border-color:#e5e7eb!important;color:#111827!important;
+}
+body:has(.gestao-workspace-head) :is(.st-key-gestao_top_navigation,[class*="st-key-gestao_side_nav_"]) button[kind="primary"] {
+  background:#111827!important;border-color:#111827!important;color:#fff!important;
+  box-shadow:0 5px 14px #11182724!important;
+}
+body:has(.gestao-workspace-head) [class*="st-key-gestao_side_nav_"] button[kind="primary"]::before {
+  content:"";position:absolute;left:7px;top:50%;width:4px;height:20px;transform:translateY(-50%);
+  border-radius:999px;background:var(--gestao-nav-accent);
+}
+body:has(.gestao-workspace-head) .st-key-gestao_top_navigation button[kind="primary"]::after {
+  content:"";position:absolute;bottom:4px;left:calc(50% - 8px);width:16px;height:2px;
+  border-radius:999px;background:var(--gestao-nav-accent);
+}
+body:has(.gestao-workspace-head) :is(.st-key-gestao_top_navigation,[class*="st-key-gestao_side_nav_"]) button:focus-visible{
+  outline:2px solid #2563eb!important;outline-offset:1px;
 }
 .gestao-workspace-head,.gestao-section-band,.gestao-number {
   background:var(--setta-panel);border:1px solid var(--setta-line);
   box-shadow:0 3px 12px #0f172a09;
 }
 .gestao-workspace-head {
-  display:grid;grid-template-columns:158px minmax(0,1fr) auto;
-  align-items:center;gap:24px;padding:19px 23px;border-radius:16px;margin-bottom:8px;
+  display:flex;justify-content:center;align-items:center;min-height:150px;
+  margin:0;border-radius:18px;padding:18px 24px;box-shadow:0 4px 14px #18274b14;
 }
-.gestao-workspace-brand {
-  min-height:66px;display:flex;align-items:center;justify-content:center;
-  background:white;border-right:1px solid var(--setta-line);padding-right:18px;
+.gestao-workspace-brand{display:flex;align-items:center;justify-content:center;}
+.gestao-workspace-brand img {display:block;width:auto;height:auto;max-width:220px;max-height:90px;object-fit:contain;}
+.gestao-workspace-intro{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 20px;
+  padding:10px 0 4px;
 }
-.gestao-workspace-brand img {display:block;max-width:126px;max-height:50px;width:100%;object-fit:contain;}
-.gestao-breadcrumb,.gestao-workspace-period span,.gestao-number span,.gestao-section-band small {
+.gestao-workspace-period span,.gestao-number span,.gestao-section-band small {
   color:var(--setta-muted);font:750 10px Outfit,system-ui,sans-serif;letter-spacing:.095em;
 }
 .gestao-workspace-copy h1 {
-  margin:2px 0 0;padding:0;color:var(--setta-ink);
-  font-size:clamp(22px,2.6vw,36px);font-weight:800;line-height:1.15;
-  letter-spacing:-.04em;text-transform:uppercase;overflow-wrap:anywhere;
+  margin:0;padding:0;color:var(--setta-ink);
+  font-size:clamp(25px,2.6vw,36px);font-weight:800;line-height:1.15;
+  letter-spacing:-.035em;text-transform:uppercase;overflow-wrap:anywhere;
 }
 .gestao-workspace-copy p {margin:4px 0 0;padding:0;color:var(--setta-muted);font-size:13px;}
 .gestao-workspace-period {
-  display:grid;gap:2px;padding:8px 11px;border:1px solid var(--setta-line);
-  border-left:3px solid #ffbb00;border-radius:8px;white-space:nowrap;
+  display:grid;gap:2px;padding:8px 11px;border:1px solid var(--setta-line);background:#fff;
+  border-left:3px solid var(--gestao-nav-accent);border-radius:8px;white-space:nowrap;
 }
 .gestao-workspace-period strong {font:750 13px Outfit,system-ui,sans-serif;color:var(--setta-ink);}
 .gestao-section-band {
@@ -91,11 +124,11 @@ body:has(.gestao-workspace-head) :is(.ge-task,.ge-member,.ge-team-box) {
   background:var(--setta-page)!important;border-color:var(--setta-line)!important;
 }
 body:has(.gestao-workspace-head) :is(.ge-colab-role,.org-title,.meta-value) {color:var(--setta-ink)!important;}
-body:has(.gestao-workspace-head) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button),
+body:has(.gestao-workspace-head) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button,.st-key-gestao_top_navigation button),
 body:has(.gestao-workspace-head) [data-testid="stFormSubmitButton"] button[kind="primary"] {
   background:#333!important;border-color:#333!important;color:white!important;
 }
-body:has(.gestao-workspace-head) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button) p,
+body:has(.gestao-workspace-head) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button,.st-key-gestao_top_navigation button) p,
 body:has(.gestao-workspace-head) [data-testid="stFormSubmitButton"] button[kind="primary"] p {color:inherit!important;}
 body:has(.gestao-workspace-head) .st-key-gestao_indicador_aba [role="radiogroup"] {
   gap:5px 16px;flex-wrap:wrap;border-bottom:1px solid var(--setta-line);padding-bottom:10px;
@@ -112,10 +145,24 @@ body:has(.gestao-workspace-head) .ind-kpi.ind-status.bad {border-left-color:#b92
   border:1px solid #d5b970;border-left:4px solid #ffbb00;
   background:#fff5da;color:#54400f;border-radius:8px;padding:9px 12px;font-size:13px;
 }
-@media(max-width:750px) {
-  .gestao-workspace-head{grid-template-columns:90px minmax(0,1fr);gap:10px 12px;padding:14px;}
-  .gestao-workspace-brand{padding-right:10px;min-height:45px;}
-  .gestao-workspace-brand img{max-width:80px;}
-  .gestao-workspace-period{grid-column:2;justify-self:start;display:flex;align-items:center;gap:7px;}
+@media(max-width:900px) {
+  body:has(.gestao-workspace-head) [data-testid="stMainBlockContainer"] {
+    padding:65px 14px 32px!important;
+  }
+  body:has(.gestao-workspace-head) [data-testid="stSidebar"] {
+    position:fixed!important;z-index:2010!important;max-height:100dvh;
+  }
+  .gestao-workspace-head{min-height:96px;padding:15px 12px;border-radius:16px;}
+  .gestao-workspace-brand img{max-width:min(65vw,175px);max-height:64px;}
+  .gestao-workspace-period{display:flex;align-items:center;gap:7px;}
   .gestao-numbers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+}
+@media(max-width:560px){
+  .st-key-gestao_top_navigation > [data-testid="stHorizontalBlock"],
+  .st-key-gestao_top_navigation[data-testid="stHorizontalBlock"] {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  }
+  body:has(.gestao-workspace-head) .st-key-gestao_top_navigation button{
+    padding:0 4px!important;
+  }
 }

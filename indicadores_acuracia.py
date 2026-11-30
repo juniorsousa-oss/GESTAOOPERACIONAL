@@ -13,6 +13,7 @@ INDICADOR = "ACURÁCIA DE ESTOQUE"
 ALIASES = {INDICADOR, "ACURACIDADE DE ESTOQUE", "ACURÁCIDADE DE ESTOQUE", "ACURACIA DE ESTOQUE"}
 ACURACIA_KEY = "fm_acuracia_estoque_v1"
 AJUSTES_KEY = "fm_kardex_ajustes_confirmados_v1"
+PREVIA_KEY = "fm_acuracia_estoque_previa_v1"
 INICIO = "2026-11"  # Preserva o histórico anterior à integração.
 ORIGEM = "fechamento_mensal_setta"
 
@@ -37,11 +38,49 @@ def _meta_mensal(data_ref: date) -> float:
     return round(95.50 + meses * 0.50, 2)
 
 
-def carregar_acuracia_fechamento(client):
+def carregar_acuracia_fechamento(client, *, incluir_previas=False):
+    keys = [ACURACIA_KEY, AJUSTES_KEY]
+    if incluir_previas:
+        keys.append(PREVIA_KEY)
     rows = (client.table("fm_configuracoes").select("chave,valor")
-            .in_("chave", [ACURACIA_KEY, AJUSTES_KEY]).execute().data or [])
+            .in_("chave", keys).execute().data or [])
     configs = {r["chave"]: _month_payload(r.get("valor")) for r in rows}
-    return configs.get(ACURACIA_KEY, {}), configs.get(AJUSTES_KEY, {})
+    official = configs.get(ACURACIA_KEY, {}), configs.get(AJUSTES_KEY, {})
+    return (*official, configs.get(PREVIA_KEY, {})) if incluir_previas else official
+
+
+def linhas_previa_acuracia(rows, previews, *, now=None):
+    """Projeção exclusivamente visual; não vai para o lançamento oficial nem exportação."""
+    closed = {_mes(row.get("competencia")) for row in rows if row.get("valor") is not None}
+    as_of = now if now is not None else datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    result = []
+    for month, item in (previews or {}).items():
+        if not isinstance(month, str) or _mes(month) != month or month < INICIO or month in closed:
+            continue
+        if not isinstance(item, dict) or item.get("armazem") != "S2" or (
+            item.get("criterio") != "kardex_subgrupo_ajuste_de_estoque"
+        ):
+            continue
+        total = item.get("codigos_saldo_positivo")
+        count = item.get("movimentos_ajuste")
+        if type(total) is not int or type(count) is not int or not 0 <= count <= total or not total:
+            continue
+        try:
+            cutoff = date.fromisoformat(item["data_corte"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if cutoff.isoformat()[:7] != month or cutoff > as_of:
+            continue
+        result.append({
+            "competencia": cutoff.isoformat(),
+            "valor": round((total-count)/total * 100, 2),
+            "meta": None,
+            "observacao": {"status_competencia": "PARCIAL", "armazem": "S2"},
+            "_acuracia_previa": True,
+            "codigos_saldo_positivo": total,
+            "movimentos_ajuste": count,
+        })
+    return result
 
 
 def _valida(competencia, snapshot, ajustes):
