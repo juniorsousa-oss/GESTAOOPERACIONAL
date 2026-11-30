@@ -12,6 +12,9 @@ on:
       - "indicadores_dashboard.py"
       - "scripts/test_ui_favicon_and_layout.py"
       - "scripts/test_brand_setta.py"
+      - "gestao_shell.py"
+      - "gestao_shell.css"
+      - "scripts/test_gestao_shell_and_accuracy_pending.py"
       - ".streamlit/config.toml"
       - "scripts/test_performance_contract.py"
       - "scripts/test_relatorio_geral_necessidade.py"
@@ -29,6 +32,9 @@ on:
       - "indicadores_dashboard.py"
       - "scripts/test_ui_favicon_and_layout.py"
       - "scripts/test_brand_setta.py"
+      - "gestao_shell.py"
+      - "gestao_shell.css"
+      - "scripts/test_gestao_shell_and_accuracy_pending.py"
       - ".streamlit/config.toml"
       - "scripts/test_performance_contract.py"
       - "scripts/test_relatorio_geral_necessidade.py"
@@ -63,8 +69,9 @@ jobs:
       - name: Validar layout novo do Relatorio Geral
         run: python scripts/test_relatorio_geral_necessidade.py
       - name: Instalar Streamlit para teste de integração
-        run: python -m pip install "streamlit==1.54.0"
+        run: python -m pip install "streamlit==1.54.0" "plotly>=5.24,<7" "supabase==2.31.0" "reportlab>=4.2,<5"
       - name: Validar Acurácia de Estoque e regressão do OTIF
         run: |
           python scripts/test_acuracia_fechamento.py
           python scripts/test_entrypoint_otif.py
+          python scripts/test_gestao_shell_and_accuracy_pending.py

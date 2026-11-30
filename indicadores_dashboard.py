@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import html
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
@@ -9,7 +11,7 @@ from ui_refinements import SETTA_YELLOW, brand_palette
 from indicadores_pdf import EXPORT_LAYOUT_VERSION, gerar_pdf_indicadores
 from indicadores_regras import consolidar_ultimo_por_mes, meses_disponiveis, preparar_exportacao, rotulo_mes
 from indicadores_entregas_v2 import render_alimentacao_entregas_v2
-from indicadores_acuracia import render_alimentacao_acuracia
+from indicadores_acuracia import INICIO as ACURACIA_INICIO, render_alimentacao_acuracia
 from indicadores_historico import render_historico_otif
 
 
@@ -98,8 +100,29 @@ def _kpis(rows, selected_index=None):
     </div>'''
 
 
-def _chart(rows, title, chart_key):
-    if not rows:
+def _pending_accuracy_months(rows, now=None):
+    if now is None:
+        now = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    current = pd.Period(now.strftime("%Y-%m"), freq="M")
+    first = max(pd.Period(ACURACIA_INICIO, freq="M"), current - 11)
+    verified = {str(item.get("competencia") or "")[:7] for item in rows if item.get("valor") is not None}
+    return [str(month) for month in pd.period_range(first, current, freq="M")
+            if str(month) not in verified]
+
+
+def _chart_axis(rows, pending):
+    items = [(str(row.get("competencia") or "")[:10], _row_month_label(row), i, None)
+             for i, row in enumerate(rows)]
+    items += [(month + "-01", _month_label(month + "-01"), None, month) for month in pending]
+    items.sort(key=lambda item: item[0])
+    positions = {index: order for order, (_, _, index, _) in enumerate(items) if index is not None}
+    pending_positions = [order for order, (_, _, _, month) in enumerate(items) if month is not None]
+    labels = [label + (" · PENDENTE" if month else "") for _, label, _, month in items]
+    return [positions[i] for i in range(len(rows))], labels, pending_positions
+
+
+def _chart(rows, title, chart_key, pending=()):
+    if not rows and not pending:
         st.markdown('<div class="ind-empty">Nenhum lançamento histórico.</div>', unsafe_allow_html=True)
         return None
 
@@ -110,14 +133,15 @@ def _chart(rows, title, chart_key):
         return None
 
     labels = [_row_month_label(r) for r in rows]
+    positions, ticks, pending_positions = _chart_axis(rows, pending)
     values = [float(r.get("valor") or 0) for r in rows]
     metas = [float(r.get("meta") or 0) for r in rows]
 
     config = st.session_state.get("config") or {}
-    palette = brand_palette(config.get("tema") == "Claro")
+    palette = brand_palette(config.get("tema") != "Escuro")
     fig = go.Figure()
     fig.add_trace(go.Bar(
-        x=list(range(len(rows))),
+        x=positions,
         y=values,
         name="Resultado",
         marker=dict(color=SETTA_YELLOW, line=dict(color=SETTA_YELLOW, width=0)),
@@ -129,24 +153,31 @@ def _chart(rows, title, chart_key):
         cliponaxis=False,
     ))
     fig.add_trace(go.Scatter(
-        x=list(range(len(rows))), y=metas, name="Meta", mode="lines+markers",
+        x=positions, y=metas, name="Meta", mode="lines+markers",
         line=dict(color=palette["contrast"], width=3), marker=dict(color=palette["contrast"], size=5),
         hovertemplate="%{customdata[0]}<br>Meta: %{y:.2f}%<extra></extra>",
         customdata=[[labels[i]] for i in range(len(rows))],
     ))
     # Altura e eixos dimensionados para leitura confortável em monitores e notebooks.
-    chart_height = 332 if len(rows) <= 12 else 370
-    axis_max = max(105.0, max(values + metas) * 1.08)
+    chart_height = 332 if len(ticks) <= 12 else 370
+    axis_max = max(105.0, max(values + metas, default=0) * 1.08)
+    for x in pending_positions:
+        fig.add_vrect(x0=x-.43, x1=x+.43, fillcolor="rgba(255,187,0,.09)",
+                      line_width=0, layer="below")
+        fig.add_annotation(x=x, y=.50, yref="paper", text="Pendente",
+                           showarrow=False, textangle=-90 if len(ticks)>8 else 0,
+                           font=dict(color=palette["muted"], size=11))
     fig.update_layout(
         height=chart_height,
-        margin=dict(l=42, r=22, t=40, b=52 if len(rows) <= 12 else 86),
+        margin=dict(l=42, r=22, t=40, b=52 if len(ticks) <= 12 else 86),
         paper_bgcolor=palette["chart"], plot_bgcolor=palette["chart"],
         font=dict(color=palette["muted"], size=12),
         hoverlabel=dict(bgcolor=palette["panel"], font_color=palette["ink"]),
         bargap=0.30, showlegend=False, clickmode="event+select",
         xaxis=dict(
-            tickmode="array", tickvals=list(range(len(rows))), ticktext=labels,
-            tickangle=-35 if len(rows) > 12 else 0,
+            tickmode="array", tickvals=list(range(len(ticks))), ticktext=ticks,
+            range=[-.55, len(ticks)-.42],
+            tickangle=-35 if len(ticks) > 8 else 0,
             showgrid=False, zeroline=False, fixedrange=True,
             tickfont=dict(size=11, color=palette["muted"]), automargin=True,
         ),
@@ -211,6 +242,11 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False):
             selected_index = None
             st.session_state[selected_key] = None
 
+        pending = _pending_accuracy_months(rows) if name == "ACURÁCIA DE ESTOQUE" else []
+        if pending:
+            labels_pending = ", ".join(_month_label(month + "-01") for month in pending)
+            st.markdown(f'<p class="gestao-kpi-pendente"><strong>{labels_pending}:</strong> '
+                        'aguardando a acurácia confirmada no Fechamento Mensal.</p>', unsafe_allow_html=True)
         st.markdown(_kpis(chart_rows, selected_index), unsafe_allow_html=True)
         # O gráfico e o cabeçalho agora compartilham o MESMO container.
         # Antes, tags HTML divididas entre st.markdown não envolviam o Plotly.
@@ -219,7 +255,7 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False):
               <div class="ind-chart-title">Comparativo histórico</div>
               <div class="ind-legend"><span><i class="ind-dot result"></i>Resultado</span>
               <span><i class="ind-dot target"></i>Meta</span></div></div>''', unsafe_allow_html=True)
-            clicked = _chart(chart_rows, name, f"ind_chart_{index}_{view}")
+            clicked = _chart(chart_rows, name, f"ind_chart_{index}_{view}", pending=pending)
 
         if clicked is not None:
             st.session_state[selected_key] = clicked
@@ -295,8 +331,11 @@ def render_indicadores(indicadores):
     @media(max-width:420px){.ind-kpis{grid-template-columns:1fr}.ind-kpi{min-height:92px}}
     </style>''', unsafe_allow_html=True)
 
-    for i, (name, rows) in enumerate(groups.items(), 1):
-        _render_indicator(name, rows, i, erro_acuracia=erro_acuracia)
+    options = list(groups)
+    name = st.radio("Indicador", options, key="gestao_indicador_aba", horizontal=True,
+                    label_visibility="collapsed")
+    if name:
+        _render_indicator(name, groups[name], options.index(name)+1, erro_acuracia=erro_acuracia)
 
     st.markdown('<div class="ind-export-label">DIVULGAÇÃO · FECHAMENTO MENSAL</div>', unsafe_allow_html=True)
     meses = meses_disponiveis(indicadores or [])

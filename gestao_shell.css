@@ -1,0 +1,121 @@
+/* O shell autenticado adota a hierarquia do MRP. O login tem CSS próprio. */
+body:has(.gestao-workspace-head) {
+  background:#f0f0f0;
+}
+body:has(.gestao-workspace-head) :is(.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"]) {
+  background:var(--setta-page)!important;
+}
+body:has(.gestao-workspace-head) :is(h1,h2,h3,h4,p,label,input,button,[role="tab"],[data-testid="stMetricValue"]) {
+  font-family:Outfit,"Source Sans Pro",system-ui,sans-serif!important;
+}
+body:has(.gestao-workspace-head) :is([data-testid="stHeader"],[data-testid="stToolbar"]) {
+  height:3rem!important;min-height:3rem!important;background:transparent!important;
+  border:0!important;box-shadow:none!important;pointer-events:none;
+}
+body:has(.gestao-workspace-head) [data-testid="stHeader"] button { pointer-events:auto; }
+body:has(.gestao-workspace-head) [data-testid="stToolbarActions"],
+body:has(.gestao-workspace-head) [data-testid="stDecoration"] {display:none!important;}
+body:has(.gestao-workspace-head) [data-testid="stMainBlockContainer"] {
+  width:100%!important;max-width:none!important;
+  padding:3.4rem clamp(16px,3.15vw,48px) 3rem!important;margin:0!important;
+}
+body:has(.gestao-workspace-head) [data-testid="stSidebar"] {
+  position:fixed!important;z-index:2010!important;inset:0 auto 0 0;
+  height:100dvh!important;padding-top:6px;overflow:hidden!important;
+  box-shadow:6px 0 26px #0f172a19;
+}
+body:has(.gestao-workspace-head) [data-testid="stSidebar"][aria-expanded="true"] {
+  width:min(288px,calc(100vw - 28px))!important;
+  min-width:0!important;max-width:288px!important;
+}
+body:has(.gestao-workspace-head) [data-testid="stSidebar"]>div:first-child {
+  max-width:100%!important;width:100%!important;min-width:0!important;
+}
+body:has(.gestao-workspace-head) [data-testid="stSidebarContent"] {overflow-y:auto!important;}
+body:has(.gestao-workspace-head) [data-testid="stSidebarCollapsedControl"] button,
+body:has(.gestao-workspace-head) [data-testid="stExpandSidebarButton"] {
+  background:#fff!important;color:#333!important;border:1px solid #e1e1e1!important;
+  border-radius:9px!important;pointer-events:auto!important;
+}
+body:has(.gestao-workspace-head) [data-testid="stSidebar"] .stButton>button[kind="primary"] {
+  border:1px solid var(--setta-line)!important;border-left:4px solid #ffbb00!important;
+  border-radius:8px!important;background:var(--setta-hover)!important;
+}
+.gestao-workspace-head,.gestao-section-band,.gestao-number {
+  background:var(--setta-panel);border:1px solid var(--setta-line);
+  box-shadow:0 3px 12px #0f172a09;
+}
+.gestao-workspace-head {
+  display:grid;grid-template-columns:158px minmax(0,1fr) auto;
+  align-items:center;gap:24px;padding:19px 23px;border-radius:16px;margin-bottom:8px;
+}
+.gestao-workspace-brand {
+  min-height:66px;display:flex;align-items:center;justify-content:center;
+  background:white;border-right:1px solid var(--setta-line);padding-right:18px;
+}
+.gestao-workspace-brand img {display:block;max-width:126px;max-height:50px;width:100%;object-fit:contain;}
+.gestao-breadcrumb,.gestao-workspace-period span,.gestao-number span,.gestao-section-band small {
+  color:var(--setta-muted);font:750 10px Outfit,system-ui,sans-serif;letter-spacing:.095em;
+}
+.gestao-workspace-copy h1 {
+  margin:2px 0 0;padding:0;color:var(--setta-ink);
+  font-size:clamp(22px,2.6vw,36px);font-weight:800;line-height:1.15;
+  letter-spacing:-.04em;text-transform:uppercase;overflow-wrap:anywhere;
+}
+.gestao-workspace-copy p {margin:4px 0 0;padding:0;color:var(--setta-muted);font-size:13px;}
+.gestao-workspace-period {
+  display:grid;gap:2px;padding:8px 11px;border:1px solid var(--setta-line);
+  border-left:3px solid #ffbb00;border-radius:8px;white-space:nowrap;
+}
+.gestao-workspace-period strong {font:750 13px Outfit,system-ui,sans-serif;color:var(--setta-ink);}
+.gestao-section-band {
+  padding:10px 14px;border-radius:10px;border-left:4px solid #333;margin:10px 0 14px;
+}
+.gestao-section-band small{color:#c13737;}
+.gestao-section-band h2{margin:3px 0 0;padding:0;color:var(--setta-ink);font-size:17px;font-weight:800;}
+.gestao-numbers {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px;}
+.gestao-number {display:grid;gap:6px;border-radius:10px;border-left:4px solid #333;padding:13px 14px;}
+.gestao-number strong {font:800 25px Outfit,system-ui,sans-serif;color:var(--setta-ink);}
+body:has(.gestao-workspace-head) [data-baseweb="tab-list"] {
+  gap:1.1rem;border-bottom:1px solid var(--setta-line);overflow:auto;scrollbar-width:thin;
+}
+body:has(.gestao-workspace-head) [data-baseweb="tab-list"] button {
+  padding:9px 2px!important;white-space:nowrap;font-size:12px!important;box-shadow:none!important;
+}
+body:has(.gestao-workspace-head) [data-baseweb="tab-highlight"]{background:#ffbb00!important;}
+body:has(.gestao-workspace-head) :is(.ge-team-objective,.ge-member-role,.ge-empty,.ge-mini .desc,
+.ge-admissao-date,.ge-task,.ge-team-status,.ge-admissao-name,.org-role,.org-name,.meta-note) {
+  color:var(--setta-ink)!important;
+}
+body:has(.gestao-workspace-head) :is(.ge-task,.ge-member,.ge-team-box) {
+  background:var(--setta-page)!important;border-color:var(--setta-line)!important;
+}
+body:has(.gestao-workspace-head) :is(.ge-colab-role,.org-title,.meta-value) {color:var(--setta-ink)!important;}
+body:has(.gestao-workspace-head) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button),
+body:has(.gestao-workspace-head) [data-testid="stFormSubmitButton"] button[kind="primary"] {
+  background:#333!important;border-color:#333!important;color:white!important;
+}
+body:has(.gestao-workspace-head) [data-testid="stButton"] button[kind="primary"]:not([data-testid="stSidebar"] button) p,
+body:has(.gestao-workspace-head) [data-testid="stFormSubmitButton"] button[kind="primary"] p {color:inherit!important;}
+body:has(.gestao-workspace-head) .st-key-gestao_indicador_aba [role="radiogroup"] {
+  gap:5px 16px;flex-wrap:wrap;border-bottom:1px solid var(--setta-line);padding-bottom:10px;
+}
+body:has(.gestao-workspace-head) .ind-section-title {
+  color:var(--setta-ink)!important;background:var(--setta-panel)!important;
+  border:1px solid var(--setta-line);border-left:4px solid #333;box-shadow:0 3px 12px #0f172a09;
+}
+body:has(.gestao-workspace-head) .ind-kpi {border-left:4px solid #333;background:var(--setta-panel);}
+body:has(.gestao-workspace-head) .ind-kpi:after {display:none;}
+body:has(.gestao-workspace-head) .ind-kpi.ind-status.ok {border-left-color:#2a713e;}
+body:has(.gestao-workspace-head) .ind-kpi.ind-status.bad {border-left-color:#b92327;}
+.gestao-kpi-pendente {
+  border:1px solid #d5b970;border-left:4px solid #ffbb00;
+  background:#fff5da;color:#54400f;border-radius:8px;padding:9px 12px;font-size:13px;
+}
+@media(max-width:750px) {
+  .gestao-workspace-head{grid-template-columns:90px minmax(0,1fr);gap:10px 12px;padding:14px;}
+  .gestao-workspace-brand{padding-right:10px;min-height:45px;}
+  .gestao-workspace-brand img{max-width:80px;}
+  .gestao-workspace-period{grid-column:2;justify-self:start;display:flex;align-items:center;gap:7px;}
+  .gestao-numbers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+}

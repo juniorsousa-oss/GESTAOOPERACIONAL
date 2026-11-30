@@ -42,17 +42,18 @@ def _setta_data_editor(data, *args, **kwargs):
 
 from supabase_client import get_client
 from indicadores_dashboard import render_indicadores
+from gestao_shell import render_team_summary, render_workspace, render_workspace_style
 
 st.set_page_config(page_title="GESTÃO | SETTA", page_icon="assets/mrp_setta_icon.png", layout="wide", initial_sidebar_state="expanded")
 
 DEFAULT_CONFIG = {
-    "tema":"Escuro (Padrão)", "cor_principal":"Amarelo (Padrão)", "estilo_botoes":"Amarelo",
+    "tema":"Padrão SETTA", "cor_principal":"Amarelo (Padrão)", "estilo_botoes":"Amarelo",
     "logo_base64":None, "logo_name":None, "logo_mime":None, "logo_bg":"#ffffff",
     "textos":{}, "fontes":{}, "metas_equipes":{},
     "organograma":{"titulo":"ORGANOGRAMA DO ALMOXARIFADO","raiz_id":None,"pais":{}}
 }
 CORES={"Amarelo (Padrão)":"#ffbb00","Azul":"#1683ff","Verde":"#22c55e","Vermelho":"#ff4d4f","Roxo":"#8b5cf6","Laranja":"#ff922b","Ciano":"#22c7d6","Rosa":"#ec4899","Lima":"#a3e635"}
-TEMAS=["Escuro (Padrão)","Claro","Automático"]
+TEMAS=["Padrão SETTA","Claro","Escuro","Automático"]
 ESTILOS_BOTOES=["Amarelo","Colorido"]
 TEXTOS_PADRAO={
     "menu_indicadores":"Alimentar Indicadores","menu_historico":"Histórico",
@@ -141,7 +142,7 @@ config["organograma"]["pais"]={str(k):str(v) for k,v in (config["organograma"].g
 textos=config["textos"];fontes=config["fontes"]
 def txt(k):return textos.get(k,TEXTOS_PADRAO.get(k,k))
 PRIMARY=CORES.get(config.get("cor_principal"),CORES["Amarelo (Padrão)"])
-IS_LIGHT=config.get("tema")=="Claro"
+IS_LIGHT=config.get("tema")!="Escuro"
 if IS_LIGHT: APP_BG,SIDEBAR_BG,TEXT,MUTED,PANEL,BORDER,INPUT_BG="#f4f6f5","#ffffff","#18201d","#68736e","#ffffff","#d7ded9","#f8faf9"
 else: APP_BG,SIDEBAR_BG,TEXT,MUTED,PANEL,BORDER,INPUT_BG="#0b0f0e","#090c0b","#f4f5f4","#9aa39f","#101513","#35403b","#101513"
 
@@ -299,7 +300,9 @@ with st.sidebar:
 pagina=st.session_state.pagina
 MESES_PT=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"]
 competencia_atual=f"{MESES_PT[date.today().month-1]}/{date.today().strftime('%y')}".upper()
-st.markdown(f'<div class="hero"><div><h1>{txt("titulo_"+pagina)}</h1><p>{txt("subtitulo_global")}</p></div><div class="period">{competencia_atual}</div></div>',unsafe_allow_html=True)
+render_workspace_style(st)
+render_workspace(st, title=txt("titulo_"+pagina), subtitle=txt("subtitulo_global"), period=competencia_atual)
+
 
 try:get_client();conectado=True
 except Exception:conectado=False
@@ -317,12 +320,12 @@ elif pagina=="equipes":
     client=get_client();equipes_raw=rows("almox_equipes",order="nome",desc=False);colaboradores_raw=rows("almox_colaboradores",order="nome",desc=False)
     ativos_equipes=[x for x in equipes_raw if x.get("ativo",True)];ativos_colaboradores=[x for x in colaboradores_raw if x.get("ativo",True)]
     nomes_colab={str(x.get("id")):x for x in colaboradores_raw};nomes_eq={str(x.get("id")):x.get("nome","") for x in equipes_raw}
-    k1,k2,k3,k4=st.columns(4)
-    k1.markdown(f'<div class="ge-kpi"><div class="label">Equipes ativas</div><div class="value">{len(ativos_equipes)}</div><div class="sub">Estrutura operacional</div></div>',unsafe_allow_html=True)
-    k2.markdown(f'<div class="ge-kpi"><div class="label">Colaboradores ativos</div><div class="value">{len(ativos_colaboradores)}</div><div class="sub">Base atual</div></div>',unsafe_allow_html=True)
-    k3.markdown(f'<div class="ge-kpi"><div class="label">Colaboradores alocados</div><div class="value">{sum(1 for x in ativos_colaboradores if x.get("equipe_id"))}</div><div class="sub">Com equipe definida</div></div>',unsafe_allow_html=True)
-    k4.markdown(f'<div class="ge-kpi"><div class="label">Sem equipe</div><div class="value">{sum(1 for x in ativos_colaboradores if not x.get("equipe_id"))}</div><div class="sub">Aguardando alocação</div></div>',unsafe_allow_html=True)
-
+    resumo_equipes = [
+        ("Equipes ativas", len(ativos_equipes)),
+        ("Colaboradores ativos", len(ativos_colaboradores)),
+        ("Colaboradores alocados", sum(1 for x in ativos_colaboradores if x.get("equipe_id"))),
+        ("Sem equipe", sum(1 for x in ativos_colaboradores if not x.get("equipe_id"))),
+    ]
     tab_geral,tab_organograma,tab_equipes,tab_colaboradores,tab_carreira=st.tabs(["VISÃO GERAL","ORGANOGRAMA","EQUIPES","COLABORADORES",txt("titulo_carreira").upper()])
 
     @st.dialog("Criar equipe")
@@ -381,6 +384,7 @@ elif pagina=="equipes":
             else:st.error("Não foi possível salvar a meta.")
 
     with tab_geral:
+        render_team_summary(st, resumo_equipes)
         st.markdown('<div class="ge-tabs-note">Visão consolidada da estrutura do almoxarifado, equipes, pessoas e distribuição atual.</div>',unsafe_allow_html=True);a,b=st.columns([1.15,.85])
         max_equipes=max([sum(1 for c in ativos_colaboradores if str(c.get("equipe_id"))==str(e.get("id"))) for e in ativos_equipes] or [1])
         with a:
@@ -588,7 +592,7 @@ elif pagina=="configuracoes":
         else:st.error("Não foi possível salvar.")
     st.markdown("---");st.markdown("### Aparência");a,b=st.columns(2)
     with a:
-        tema=st.selectbox("Tema",TEMAS,index=TEMAS.index(config.get("tema",TEMAS[0])));cor=st.selectbox("Cor principal",list(CORES.keys()),index=list(CORES.keys()).index(config.get("cor_principal","Amarelo (Padrão)")));estilo=st.radio("Estilo dos botões",ESTILOS_BOTOES,index=ESTILOS_BOTOES.index(config.get("estilo_botoes","Amarelo")))
+        tema=st.selectbox("Tema",TEMAS,index=TEMAS.index(config["tema"]) if config.get("tema") in TEMAS else 0);cor=st.selectbox("Cor principal",list(CORES.keys()),index=list(CORES.keys()).index(config.get("cor_principal","Amarelo (Padrão)")));estilo=st.radio("Estilo dos botões",ESTILOS_BOTOES,index=ESTILOS_BOTOES.index(config.get("estilo_botoes","Amarelo")))
         if st.button("SALVAR CONFIGURAÇÕES",type="primary",use_container_width=True):
             config.update({"tema":tema,"cor_principal":cor,"estilo_botoes":estilo})
             if save_global_config():st.success("Configurações salvas.");st.rerun()

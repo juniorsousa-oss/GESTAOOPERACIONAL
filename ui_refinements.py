@@ -9,8 +9,8 @@ SETTA_TABLE_HEADER = "#424242"
 
 def brand_palette(light: bool = False) -> dict[str, str]:
     if light:
-        return dict(ink="#333333", muted="#555555", page="#f0f0f0", panel="#ffffff",
-                    sidebar="#ffffff", line="#d9d9d9", hover="#f8f0da", chart="#ffffff",
+        return dict(ink="#333333", muted="#525252", page="#f0f0f0", panel="#ffffff",
+                    sidebar="#ffffff", line="#e1e1e1", hover="#f8f0da", chart="#ffffff",
                     contrast="#333333", good="#23653a", bad="#981e28")
     return dict(ink="#fafafa", muted="#c9c9c9", page="#1e1e1e", panel="#2b2b2b",
                 sidebar="#242424", line="#4f4f4f", hover="#332d20", chart="#2b2b2b",

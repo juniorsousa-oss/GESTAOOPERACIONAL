@@ -1,0 +1,82 @@
+"""Modelo do MRP e ausência de percentual não confirmado no gráfico."""
+from datetime import date
+from pathlib import Path
+from unittest import TestCase, main
+from unittest.mock import patch
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from gestao_shell import render_workspace, render_team_summary
+from indicadores_dashboard import _chart, _chart_axis, _pending_accuracy_months
+
+
+class _Streamlit:
+    session_state = {"config": {"tema": "Padrão SETTA"}}
+    def markdown(self, markup, unsafe_allow_html=False):
+        self.markup = markup
+
+    def plotly_chart(self, fig, **kwargs):
+        self.fig = fig
+
+
+class ShellAndAccuracy(TestCase):
+    def test_workspace_markup_and_team_totals(self):
+        st = _Streamlit()
+        render_workspace(st, title="Gestão <Equipes>", subtitle="Área de gestão", period="NOVEMBRO/26")
+        self.assertIn('class="gestao-workspace-head"', st.markup)
+        self.assertIn('alt="SETTA"', st.markup)
+        self.assertIn('Gestão &lt;Equipes&gt;', st.markup)
+        self.assertIn('COMPETÊNCIA', st.markup)
+        render_team_summary(st, [("Equipes ativas", 7), ("Sem equipe", 0)])
+        self.assertIn("VISÃO DAS EQUIPES", st.markup)
+        self.assertIn("<strong>0</strong>", st.markup)
+
+    def test_november_has_tick_but_no_bar_or_fake_target(self):
+        st = _Streamlit()
+        rows = [{"competencia": "2026-10-31", "valor": 97.16, "meta": 96.50}]
+        pending = _pending_accuracy_months(rows, date(2026, 11, 30))
+        self.assertEqual(pending, ["2026-11"])
+        self.assertEqual(_chart_axis(rows, pending)[0], [0])
+        with patch("indicadores_dashboard.st", st):
+            _chart(rows, "ACURÁCIA DE ESTOQUE", "acuracia", pending)
+        self.assertEqual(tuple(st.fig.data[0].y), (97.16,))
+        self.assertEqual(tuple(st.fig.data[1].y), (96.5,))
+        self.assertIn("NOV/2026 · PENDENTE", st.fig.layout.xaxis.ticktext)
+        self.assertEqual(st.fig.layout.annotations[0].text, "Pendente")
+
+    def test_missing_and_official_are_exclusive(self):
+        rows = [{"competencia":"2026-11-30", "valor":98.0}]
+        self.assertEqual(_pending_accuracy_months(rows, date(2026,11,30)), [])
+        self.assertEqual(_pending_accuracy_months([], date(2026,12,1)), ["2026-11","2026-12"])
+        self.assertEqual(_chart_axis([], ["2026-11"]), ([], ["NOV/2026 · PENDENTE"], [0]))
+
+
+    def test_indicator_navigation_and_no_action_side_effects(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_string("""
+import streamlit as st
+from datetime import date
+from unittest.mock import patch
+from gestao_shell import render_workspace
+import indicadores_dashboard as dash
+render_workspace(st, title="Indicadores", subtitle="Gestão", period="NOVEMBRO/26")
+records = [
+    {"competencia":"2026-10-31","indicador":"ACURÁCIA DE ESTOQUE","valor":97.16,"meta":96.50},
+    {"competencia":"2026-11-30","indicador":"ENTREGAS NO PRAZO","valor":43.39,"meta":51.60},
+]
+pending = dash._pending_accuracy_months(records[:1], date(2026, 11, 30))
+with patch.object(dash,"render_alimentacao_entregas_v2"), patch.object(dash,"render_historico_otif"), patch.object(dash,"_pdf_indicadores_cache",return_value=b"zip"), patch.object(dash,"_pending_accuracy_months",return_value=pending):
+    dash.render_indicadores(records)
+""").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("NOV/2026" in el.value for el in app.markdown))
+        self.assertFalse(any("43,39%" in el.value for el in app.markdown))
+        app.radio(key="gestao_indicador_aba").set_value("ENTREGAS NO PRAZO").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("43,39%" in el.value for el in app.markdown))
+        self.assertFalse(any("aguardando a acurácia" in el.value for el in app.markdown))
+
+
+if __name__ == "__main__":
+    main()
