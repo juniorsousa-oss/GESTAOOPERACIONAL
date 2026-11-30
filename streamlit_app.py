@@ -61,7 +61,7 @@ _page_config_anchor = (
 )
 if _page_config_anchor not in _source:
     raise RuntimeError("Configuração principal do Streamlit não encontrada.")
-_page_config_login = 'st.set_page_config(page_title="GESTÃO | SETTA", page_icon=centralized_page_icon(), layout="wide")\n'
+_page_config_login = 'st.set_page_config(page_title="GESTÃO | SETTA", page_icon=centralized_page_icon(), layout="wide", initial_sidebar_state="collapsed")\n'
 _source = _source.replace(
     _page_config_anchor,
     _page_config_login + "\n_acesso_client,_acesso_perfil=render_login()\n",

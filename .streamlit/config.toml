@@ -1,9 +1,9 @@
 [theme]
-base = "dark"
+base = "light"
 primaryColor = "#ffbb00"
-textColor = "#fafafa"
-backgroundColor = "#1e1e1e"
-secondaryBackgroundColor = "#2b2b2b"
+textColor = "#333333"
+backgroundColor = "#f0f0f0"
+secondaryBackgroundColor = "#ffffff"
 
 [server]
 fileWatcherType = "none"
