@@ -309,7 +309,7 @@ if pagina=="indicadores":
     # Indicadores externos ao app aparecem em até 15 segundos;
     # ações repetidas reutilizam a consulta, sem bloquear a interface.
     indicadores=indicadores_dashboard_atuais()
-    render_indicadores(indicadores[0], erro_acuracia=indicadores[1])
+    render_indicadores(indicadores)
 elif pagina=="historico":
     st.markdown(f'<div class="section">{txt("secao_historico")}</div>',unsafe_allow_html=True);_setta_dataframe(df(rows("almox_historico",order="criado_em")),use_container_width=True,hide_index=True)
 
