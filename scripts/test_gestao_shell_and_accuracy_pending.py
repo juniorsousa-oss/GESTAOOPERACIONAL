@@ -71,7 +71,7 @@ class ShellAndAccuracy(TestCase):
         with patch("indicadores_dashboard.st", st):
             _chart(_prepare_rows([october, partial], "month"), "ACURÁCIA DE ESTOQUE", "acuracia")
         self.assertEqual(tuple(st.fig.data[0].y), (97.16, 98.23))
-        self.assertEqual(tuple(st.fig.data[1].y), (96.5, None))
+        self.assertEqual(tuple(st.fig.data[1].y), (96.5, 97.0))
         self.assertEqual(tuple(st.fig.data[0].marker.color), ("#ffbb00", "#537898"))
         self.assertIn("NOV/2026 · PARCIAL", st.fig.layout.xaxis.ticktext)
         official = {"competencia": "2026-11-30", "valor": 98.30}
@@ -103,6 +103,27 @@ with patch.object(dash,"render_alimentacao_entregas_v2"), patch.object(dash,"ren
         self.assertFalse(app.exception)
         self.assertTrue(any("43,39%" in el.value for el in app.markdown))
         self.assertFalse(any("aguardando a acurácia" in el.value for el in app.markdown))
+
+
+    def test_preview_details_after_monthly_consolidation(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_string("""
+from datetime import date
+from unittest.mock import patch
+import indicadores_dashboard as dash
+october = {"competencia":"2026-10-31","valor":97.16,"meta":96.50}
+preview = {"armazem":"S2","criterio":"kardex_subgrupo_ajuste_de_estoque",
+           "codigos_saldo_positivo":4356,"movimentos_ajuste":77,"data_corte":"2026-11-26",
+           "tes":{"020":64,"520":13},"fonte":"Fechamento Mensal SETTA"}
+rows = dash.linhas_previa_acuracia([october], {"2026-11":preview}, now=date(2026,11,30))
+with patch.object(dash,"linhas_previa_acuracia",return_value=rows):
+    dash._render_indicator("ACURÁCIA DE ESTOQUE",[october],1)
+""").run()
+        self.assertFalse(app.exception)
+        details = [el.value for el in app.text]
+        self.assertIn("Códigos com saldo positivo: 4.356", details)
+        self.assertIn("Movimentos de ajuste na prévia: 77", details)
+        self.assertNotIn("S2", " ".join(details + [el.value for el in app.markdown]))
 
 
 if __name__ == "__main__":

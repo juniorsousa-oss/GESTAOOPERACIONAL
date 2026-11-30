@@ -147,7 +147,7 @@ if IS_LIGHT: APP_BG,SIDEBAR_BG,TEXT,MUTED,PANEL,BORDER,INPUT_BG="#f4f6f5","#ffff
 else: APP_BG,SIDEBAR_BG,TEXT,MUTED,PANEL,BORDER,INPUT_BG="#0b0f0e","#090c0b","#f4f5f4","#9aa39f","#101513","#35403b","#101513"
 
 st.markdown(f"""
-<style>
+<style data-gestao-internal-style>
 #MainMenu,footer{{visibility:hidden}}
 header[data-testid="stHeader"]{{display:block!important;height:32px!important;min-height:32px!important;background:#242424!important;border-bottom:1px solid #424242!important}}
 [data-testid="stToolbar"]{{display:flex!important;align-items:center!important;justify-content:flex-end!important;height:32px!important;background:#242424!important}}

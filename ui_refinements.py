@@ -25,7 +25,7 @@ def apply_ui_refinements(st, *, primary: str = SETTA_YELLOW, light: bool = False
     # institucional permanece nas faixas e nos elementos de identificação.
     st.markdown(
         """
-<style>
+<style data-gestao-internal-style>
 /* SETTA | faixa grafite, identificação amarela e superfícies neutras */
 :root { __VARIABLES__; }
 :root { --setta-font: Calibri, "Segoe UI", Arial, sans-serif; }

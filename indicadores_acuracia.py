@@ -74,8 +74,11 @@ def linhas_previa_acuracia(rows, previews, *, now=None):
         result.append({
             "competencia": cutoff.isoformat(),
             "valor": round((total-count)/total * 100, 2),
-            "meta": None,
-            "observacao": {"status_competencia": "PARCIAL", "armazem": "S2"},
+            "meta": _meta_mensal(cutoff),
+            "observacao": {"status_competencia": "PARCIAL", "armazem": item["armazem"]},
+            "fonte": item.get("fonte"),
+            "abertura_analitico": item.get("abertura_analitico"),
+            "tes": item.get("tes"),
             "_acuracia_previa": True,
             "codigos_saldo_positivo": total,
             "movimentos_ajuste": count,
@@ -153,27 +156,85 @@ def integrar_acuracia_fechamento(indicadores, snapshots, confirmacoes):
     return sorted(resultado, key=lambda r: str(r.get("competencia") or ""), reverse=True)
 
 
-def render_alimentacao_acuracia(indicadores):
-    with st.expander("ORIGEM E CONFERÊNCIA · ACURÁCIA DE ESTOQUE", expanded=False):
-        st.caption("Fonte: Fechamento Mensal SETTA. Só entram os ajustes físicos confirmados no Kardex S2 e o indicador gravado no fechamento.")
-        st.link_button("ABRIR FECHAMENTO MENSAL", "https://fechamentomensalsetta.streamlit.app/")
-        oficiais, meses_oficiais = [], set()
-        for row in indicadores or []:
+def _data_br(value):
+    try:
+        return date.fromisoformat(value).strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return None
+
+
+def _inteiro(value):
+    return value if type(value) is int and value >= 0 else None
+
+
+def detalhes_previa(row):
+    if not row or row.get("_acuracia_previa") is not True:
+        return None
+    breakdown = row.get("tes")
+    return {
+        "Kardex até": _data_br(row.get("competencia")),
+        "Analítico de abertura": _data_br(row.get("abertura_analitico")),
+        "Códigos com saldo positivo": row["codigos_saldo_positivo"],
+        "Movimentos de ajuste na prévia": row["movimentos_ajuste"],
+        "Movimentos por TES": [
+            {"TES": code, "Movimentos": breakdown[code]}
+            for code in sorted(
+                code for code, count in breakdown.items()
+                if isinstance(code, str) and code.isascii() and code.isdigit() and _inteiro(count) is not None
+            )
+        ] if isinstance(breakdown, dict) else [],
+        "Fonte": row.get("fonte") if isinstance(row.get("fonte"), str) else None,
+    }
+
+
+def auditar_fechamentos(indicadores):
+    resultado = []
+    for row in indicadores or []:
+        obs = row.get("observacao")
+        if isinstance(obs, str):
             try:
-                info = json.loads(row.get("observacao") or "{}")
-            except (ValueError, TypeError):
+                obs = json.loads(obs)
+            except ValueError:
                 continue
-            if not isinstance(info, dict) or info.get("origem") != ORIGEM or "itens_conferidos" not in info:
+        if not isinstance(obs, dict) or obs.get("origem") != ORIGEM or obs.get("status_competencia") != "FECHADO":
+            continue
+        mes = _mes(row.get("competencia"))
+        if not mes:
+            continue
+        total = _inteiro(obs.get("itens_conferidos"))
+        if total is None:
+            total = _inteiro(obs.get("materiais_s2_com_saldo"))
+        resultado.append({
+            "Competência": mes[5:] + "/" + mes[:4],
+            "Kardex até": _data_br(obs.get("periodo_fim")),
+            "Itens conferidos": total,
+            "Ajustes confirmados": _inteiro(obs.get("ajustes_confirmados")),
+            "Itens sem ajuste": _inteiro(obs.get("itens_sem_ajuste")),
+            "Acurácia (%)": row.get("valor"),
+        })
+    return resultado
+
+
+def render_detalhes_previa(row):
+    info = detalhes_previa(row)
+    if info is None:
+        return
+    with st.expander("Detalhes da prévia", expanded=False):
+        for label, value in info.items():
+            if label == "Movimentos por TES" or value is None:
                 continue
-            meses_oficiais.add(_mes(row["competencia"]))
-            oficiais.append({
-                "Competência": datetime.fromisoformat(row["competencia"]).strftime("%m/%Y"),
-                "Itens conferidos": info["itens_conferidos"],
-                "Ajustes confirmados": info["ajustes_confirmados"],
-                "Acurácia (%)": row["valor"],
-            })
+            if type(value) is int:
+                value = f"{value:,}".replace(",", ".")
+            st.text(f"{label}: {value}")
+        if info["Movimentos por TES"]:
+            st.dataframe(info["Movimentos por TES"], hide_index=True, width="stretch")
+
+def render_alimentacao_acuracia(indicadores):
+    with st.expander("Fechamentos confirmados", expanded=False):
+        st.link_button("ABRIR FECHAMENTO MENSAL", "https://fechamentomensalsetta.streamlit.app/")
+        oficiais = auditar_fechamentos(indicadores)
         if oficiais:
-            st.dataframe(oficiais, hide_index=True, use_container_width=True)
-        current = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m")
-        if current not in meses_oficiais:
-            st.info(f"{current[5:]}/{current[:4]} ainda sem acurácia confirmada no Fechamento Mensal.")
+            st.dataframe(oficiais, hide_index=True, width="stretch")
+        current = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%m/%Y")
+        if not any(row["Competência"] == current for row in oficiais):
+            st.caption(f"{current}: aguardando fechamento.")
