@@ -44,8 +44,9 @@ def render_sidebar_navigation(st, *, pages, labels):
             )
 
 
-def render_workspace(st, *, title, subtitle, period, page="equipes", account=None):
+def render_workspace(st, *, title, subtitle, period, page="equipes", account=None, logo=None):
     group = _ROUTES[page][0]
+    # O argumento antigo pode chegar de sessões abertas durante a publicação.
     src = official_logo_src()
     account = account or {}
     profile = str(account.get("perfil") or "").replace("_", " ").title()

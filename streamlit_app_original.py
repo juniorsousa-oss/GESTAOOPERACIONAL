@@ -2,6 +2,7 @@ from __future__ import annotations
 from datetime import date
 import base64
 from collections import Counter, defaultdict
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -40,7 +41,7 @@ def _setta_data_editor(data, *args, **kwargs):
 
 from supabase_client import get_client
 from indicadores_dashboard import render_indicadores
-from gestao_shell import official_logo_src, render_sidebar_navigation, render_team_summary, render_workspace, render_workspace_style
+from gestao_shell import render_sidebar_navigation, render_team_summary, render_workspace, render_workspace_style
 
 st.set_page_config(page_title="GESTÃO | SETTA", page_icon="assets/mrp_setta_icon.png", layout="wide", initial_sidebar_state="expanded")
 
@@ -243,8 +244,10 @@ pagina=st.session_state.pagina
 MESES_PT=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"]
 competencia_atual=f"{MESES_PT[date.today().month-1]}/{date.today().strftime('%y')}".upper()
 render_workspace_style(st)
+# Mantém o contrato do entrypoint durante a troca de arquivos no Streamlit.
+logo_atual = None
 render_workspace(st, page=pagina, title=txt("titulo_"+pagina), subtitle=txt("subtitulo_global"),
-                 period=competencia_atual)
+                 period=competencia_atual, logo=logo_atual)
 
 
 try:get_client();conectado=True
@@ -541,7 +544,8 @@ elif pagina=="configuracoes":
             if save_global_config():st.success("Configurações salvas.");st.rerun()
     with b:
         st.markdown("**Marca institucional**")
-        st.html(f'<div class="panel"><img src="{official_logo_src()}" alt="SETTA" '
+        marca_svg = base64.b64encode((Path(__file__).with_name("login_assets") / "setta-logo-oficial.svg").read_bytes()).decode("ascii")
+        st.html(f'<div class="panel"><img src="data:image/svg+xml;base64,{marca_svg}" alt="SETTA" '
                 'style="width:min(220px,100%);height:auto"></div>')
         st.caption("A mesma marca do MRP é usada no cabeçalho e nas imagens dos indicadores.")
 
