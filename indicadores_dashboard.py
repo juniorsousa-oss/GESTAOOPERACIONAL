@@ -11,7 +11,7 @@ from ui_refinements import SETTA_YELLOW, brand_palette
 from indicadores_pdf import EXPORT_LAYOUT_VERSION, gerar_pdf_indicadores
 from indicadores_regras import consolidar_ultimo_por_mes, meses_disponiveis, preparar_exportacao, rotulo_mes
 from indicadores_entregas_v2 import render_alimentacao_entregas_v2
-from indicadores_acuracia import INICIO as ACURACIA_INICIO, linhas_previa_acuracia, render_alimentacao_acuracia
+from indicadores_acuracia import INICIO as ACURACIA_INICIO, linhas_previa_acuracia, render_alimentacao_acuracia, render_detalhes_previa
 from indicadores_historico import render_historico_otif
 
 
@@ -77,6 +77,7 @@ def _prepare_rows(rows, view):
 
 
 def _kpis(rows, selected_index=None):
+    previa = False
     ordered = rows or []
     if not ordered:
         valor = meta = diff = None
@@ -92,12 +93,16 @@ def _kpis(rows, selected_index=None):
         status = "Acima da meta" if diff is not None and diff >= 0 else ("Abaixo da meta" if diff is not None else "Sem meta")
         status_cls = "ok" if diff is not None and diff >= 0 else ("bad" if diff is not None else "neutral")
         selected_label = _row_month_label(selected)
-        if selected.get("_acuracia_previa") is True:
-            status, status_cls = "Parcial S2", "neutral"
+        previa = selected.get("_acuracia_previa") is True
+        if previa:
+            status, status_cls = "Parcial", "neutral"
+    meta_ref = "Meta mensal" if previa else ""
+    diff_label = "" if previa else "Resultado − meta"
+    diff_text = f"{diff:+.2f} p.p.".replace(".", ",", 1) if diff is not None and previa else _pct_diff(diff)
     return f'''<div class="ind-kpis">
       <div class="ind-kpi"><div class="ind-kpi-label">RESULTADO SELECIONADO</div><div class="ind-kpi-value">{_pct(valor)}</div><div class="ind-kpi-sub">{selected_label}</div></div>
-      <div class="ind-kpi"><div class="ind-kpi-label">META</div><div class="ind-kpi-value">{_pct(meta) if meta is not None else '—'}</div><div class="ind-kpi-sub">Referência do lançamento</div></div>
-      <div class="ind-kpi"><div class="ind-kpi-label">DIFERENÇA</div><div class="ind-kpi-value">{_pct_diff(diff) if diff is not None else '—'}</div><div class="ind-kpi-sub">Resultado − meta</div></div>
+      <div class="ind-kpi"><div class="ind-kpi-label">META</div><div class="ind-kpi-value">{_pct(meta) if meta is not None else '—'}</div>{f'<div class="ind-kpi-sub">{meta_ref}</div>' if meta_ref else ""}</div>
+      <div class="ind-kpi"><div class="ind-kpi-label">DIFERENÇA</div><div class="ind-kpi-value">{diff_text if diff is not None else '—'}</div>{f'<div class="ind-kpi-sub">{diff_label}</div>' if diff_label else ""}</div>
       <div class="ind-kpi ind-status {status_cls}"><div class="ind-status-arrow">{'↑' if status_cls=='ok' else ('↓' if status_cls=='bad' else '—')}</div><div><div class="ind-kpi-label">STATUS</div><div class="ind-status-text">{status}</div><div class="ind-kpi-sub">{selected_label}</div></div></div>
     </div>'''
 
@@ -250,16 +255,19 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False, previas=None):
         if previews:
             latest_preview = max(previews, key=lambda row: row["competencia"])
             cutoff = datetime.fromisoformat(latest_preview["competencia"]).strftime("%d/%m")
-            codes = f"{latest_preview['codigos_saldo_positivo']:,}".replace(",", ".")
-            count = latest_preview["movimentos_ajuste"]
-            st.markdown(f'<p class="gestao-kpi-pendente"><strong>Parcial S2 até {cutoff}:</strong> '
-                        f'{codes} códigos com saldo positivo, {count} ajustes do Kardex. '
-                        'Não é o fechamento.</p>', unsafe_allow_html=True)
+            st.caption(f"Prévia até {cutoff}")
         if pending:
             labels_pending = ", ".join(_month_label(month + "-01") for month in pending)
             st.markdown(f'<p class="gestao-kpi-pendente"><strong>{labels_pending}:</strong> '
                         'aguardando a acurácia confirmada no Fechamento Mensal.</p>', unsafe_allow_html=True)
         st.markdown(_kpis(chart_rows, selected_index), unsafe_allow_html=True)
+        if name == "ACURÁCIA DE ESTOQUE" and chart_rows:
+            selected = chart_rows[selected_index if selected_index is not None else -1]
+            # A consolidação mensal via Pandas converte contagens de colunas
+            # esparsas em floats. Os detalhes leem o registro validado original.
+            render_detalhes_previa(next(
+                (p for p in previews if p["competencia"] == selected.get("competencia")), None,
+            ))
         # O gráfico e o cabeçalho agora compartilham o MESMO container.
         # Antes, tags HTML divididas entre st.markdown não envolviam o Plotly.
         with st.container(border=True):
@@ -267,7 +275,7 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False, previas=None):
               <div class="ind-chart-title">Comparativo histórico</div>
               <div class="ind-legend"><span><i class="ind-dot result"></i>Resultado</span>
               <span><i class="ind-dot target"></i>Meta</span>'''
-                + ('<span><i class="ind-dot partial"></i>Parcial S2</span>' if previews else '')
+                + ('<span><i class="ind-dot partial"></i>Parcial</span>' if previews else '')
                 + '</div></div>', unsafe_allow_html=True)
             clicked = _chart(chart_rows, name, f"ind_chart_{index}_{view}", pending=pending)
 
@@ -376,7 +384,7 @@ def render_indicadores(indicadores):
             else:
                 st.text_input("MÊS", value="Sem histórico", disabled=True, key="indicadores_export_mes_vazio")
         else:
-            st.text_input("REFERÊNCIA", value="Última competência disponível (inclui parcial)", disabled=True, key="indicadores_export_atual")
+            st.text_input("REFERÊNCIA", value="Última competência exportável", disabled=True, key="indicadores_export_atual")
 
     try:
         dados_exportacao = preparar_exportacao(indicadores or [], modo_exportacao, mes_exportacao)

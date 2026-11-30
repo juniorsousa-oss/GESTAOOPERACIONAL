@@ -4,6 +4,12 @@ body:has(.gestao-v2-header){
   --setta-page:#f0f0f0;--setta-panel:#fff;--setta-line:#e1e1e1;
   --setta-ink:#333;--setta-muted:#525252;--setta-hover:#f5f5f5;
 }
+body:has(.gestao-v2-header) .stApp,
+body:has(.gestao-v2-header) :is(.gestao-v2-top,.gestao-v2-intro) :is(b,span,div),
+body:has(.gestao-v2-header) .sidebar-section-label,
+body:has(.gestao-v2-header) :is(h1,h2,h3,h4,p,label,input,textarea,button,[role="tab"],[data-baseweb="select"],[data-testid="stMetricValue"]){
+  font-family:Outfit,"Source Sans Pro",system-ui,sans-serif!important;
+}
 html:has(.gestao-v2-header),body:has(.gestao-v2-header),body:has(.gestao-v2-header) #root{
   height:100%!important;min-height:0!important;overflow:hidden!important;
 }
@@ -35,14 +41,14 @@ body:has(.gestao-v2-header) :is([data-testid="stExpandSidebarButton"],[data-test
 body:has(.gestao-v2-header) button[data-gestao-toggle] > *{display:none!important}
 body:has(.gestao-v2-header) button[data-gestao-toggle="Menu"]::before{content:"☰";font-size:14px}
 body:has(.gestao-v2-header) [data-testid="stSidebar"] [class*="st-key-gestao_nav_btn_"] button{
-  justify-content:flex-start!important;text-align:left!important;min-height:42px!important;border-radius:10px!important;
-  font-weight:550!important;font-size:13px;
+  justify-content:flex-start!important;text-align:left!important;min-height:40px!important;height:auto!important;border-radius:10px!important;
+  font-weight:400!important;font-size:16px;
 }
 body:has(.gestao-v2-header) [data-testid="stSidebar"] [class*="st-key-gestao_nav_btn_"] button > div{
   justify-content:flex-start!important;
 }
 body:has(.gestao-v2-header) .sidebar-section-label{
-  margin:0 0 6px;padding:0 8px;text-transform:uppercase;font-weight:800;
+  margin:0 0 14px;padding:0 8px;text-transform:uppercase;font-weight:400;
 }
 body:has(.gestao-v2-header) :is(.st-key-gestao_sidebar_account,.st-key-gestao_sidebar_account p){
   color:#f0f0f0!important;
@@ -79,7 +85,10 @@ html[data-gestao-navigating="true"] [data-testid="stSidebar"] [data-stale="true"
 html[data-gestao-navigating="true"] [data-testid="stMainBlockContainer"] [data-stale="true"]:has(.gestao-v2-header){
   opacity:1!important;transition:none!important;
 }
-/* O bootstrap executa JS, mas não é um bloco visual nem deve criar o gap da pilha. */
+/* CSS e JavaScript não devem empurrar o cabeçalho para baixo. */
+body:has(.gestao-v2-header) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has(style[data-gestao-internal-style]){
+  display:none!important
+}
 body:has(.gestao-v2-header) [data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has([data-gestao-shell-bootstrap]){
   display:none!important
 }

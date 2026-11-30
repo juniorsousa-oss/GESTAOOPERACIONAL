@@ -86,12 +86,18 @@ def render_team_summary(st, values):
 
 @lru_cache(maxsize=1)
 def _assets():
-    return tuple((_ROOT / f"gestao_shell.{ext}").read_text(encoding="utf-8") for ext in ("css", "js"))
+    css, js = ((_ROOT / f"gestao_shell.{ext}").read_text(encoding="utf-8") for ext in ("css", "js"))
+    font = b64encode((_ROOT / "login_assets" / "outfit-latin.woff2").read_bytes()).decode("ascii")
+    return css, js, font
 
 
 def render_workspace_style(st):
-    css, js = _assets()
-    st.html(f"<style>{css}</style>")
+    css, js, font = _assets()
+    st.html(
+        '<style>@font-face{font-family:Outfit;src:url(data:font/woff2;base64,'
+        + font + ') format("woff2");font-style:normal;font-weight:100 900;font-display:swap}'
+        + css + '</style>'
+    )
     st.html(
         f"<span hidden data-gestao-shell-bootstrap></span><script>{js}</script>",
         unsafe_allow_javascript=True,

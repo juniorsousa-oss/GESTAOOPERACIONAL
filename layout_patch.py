@@ -7,7 +7,7 @@ _ORIGINAL_MARKDOWN = st.markdown
 _PATCHED = False
 
 _LAYOUT_CSS = r'''
-<style>
+<style data-gestao-internal-style>
 /* Cards de colaboradores: a coluna Streamlit passa a ser o contêiner visual real. */
 [data-testid="column"]:has(.ge-colab-card) {
   background:linear-gradient(145deg,#111714,#0c100f)!important;
