@@ -371,5 +371,6 @@ def gerar_imagens_zip(indicadores):
     return buffer.getvalue()
 
 
-def gerar_pdf_indicadores(indicadores) -> bytes:
+def gerar_pdf_indicadores(indicadores, logo_base64=None, logo_mime=None) -> bytes:
+    # Parâmetros legados: rejeitar a sobreposição da marca, não a chamada.
     return gerar_imagens_zip(list(indicadores or []))

@@ -11,7 +11,7 @@ import re
 # Borda de publicação: recarregar dependências antes de seus importadores.
 # Uma revisão explícita corrige processos que haviam registrado o mtime novo
 # quando ainda tinham o módulo antigo em memória.
-_SETTA_PRESENTATION_REVISION = "accuracy-layout-v3"
+_SETTA_PRESENTATION_REVISION = "fechamento-marca-v1"
 _SETTA_PRESENTATION_MODULES = frozenset({
     "ui_refinements", "gestao_shell", "indicadores_pdf",
     "indicadores_acuracia", "indicadores_dashboard",
@@ -116,10 +116,15 @@ _source = _source.replace(
     1,
 )
 
-_workspace_account_anchor = "period=competencia_atual)"
-if _workspace_account_anchor not in _source:
+# O Streamlit pode servir o entrypoint anterior até o próximo rerun.
+# Aceite ambas as assinaturas no intervalo de atualização da aplicação.
+for _workspace_args in ("period=competencia_atual, logo=logo_atual", "period=competencia_atual"):
+    _workspace_account_anchor = _workspace_args + ")"
+    if _workspace_account_anchor in _source:
+        _source = _source.replace(_workspace_account_anchor, _workspace_args + ", account=_acesso_perfil)", 1)
+        break
+else:
     raise RuntimeError("Ponto da conta no cabeçalho não encontrado.")
-_source = _source.replace(_workspace_account_anchor, "period=competencia_atual, account=_acesso_perfil)", 1)
 
 _pagina_anchor = "pagina=st.session_state.pagina\n"
 _pagina_guard = '''pagina=st.session_state.pagina
