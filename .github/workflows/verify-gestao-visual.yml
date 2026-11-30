@@ -17,6 +17,7 @@ on:
       - "gestao_shell.py"
       - "gestao_shell.css"
       - "scripts/test_gestao_shell_and_accuracy_pending.py"
+      - "scripts/test_gestao_shell_navigation.py"
       - ".streamlit/config.toml"
       - "scripts/test_performance_contract.py"
       - "scripts/test_relatorio_geral_necessidade.py"
@@ -39,6 +40,7 @@ on:
       - "gestao_shell.py"
       - "gestao_shell.css"
       - "scripts/test_gestao_shell_and_accuracy_pending.py"
+      - "scripts/test_gestao_shell_navigation.py"
       - ".streamlit/config.toml"
       - "scripts/test_performance_contract.py"
       - "scripts/test_relatorio_geral_necessidade.py"
@@ -79,5 +81,6 @@ jobs:
           python scripts/test_acuracia_fechamento.py
           python scripts/test_entrypoint_otif.py
           python scripts/test_gestao_shell_and_accuracy_pending.py
+          python scripts/test_gestao_shell_navigation.py
       - name: Validar envio e descarte de credenciais do login nativo
         run: python scripts/test_login_nativo.py

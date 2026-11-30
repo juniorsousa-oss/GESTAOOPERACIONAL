@@ -11,7 +11,7 @@ from ui_refinements import SETTA_YELLOW, brand_palette
 from indicadores_pdf import EXPORT_LAYOUT_VERSION, gerar_pdf_indicadores
 from indicadores_regras import consolidar_ultimo_por_mes, meses_disponiveis, preparar_exportacao, rotulo_mes
 from indicadores_entregas_v2 import render_alimentacao_entregas_v2
-from indicadores_acuracia import INICIO as ACURACIA_INICIO, render_alimentacao_acuracia
+from indicadores_acuracia import INICIO as ACURACIA_INICIO, linhas_previa_acuracia, render_alimentacao_acuracia
 from indicadores_historico import render_historico_otif
 
 
@@ -87,11 +87,13 @@ def _kpis(rows, selected_index=None):
         idx = selected_index if selected_index is not None and 0 <= selected_index < len(ordered) else len(ordered) - 1
         selected = ordered[idx]
         valor = float(selected.get("valor")) if selected.get("valor") is not None else None
-        meta = float(selected.get("meta")) if selected.get("meta") is not None else None
+        meta = float(selected.get("meta")) if pd.notna(selected.get("meta")) else None
         diff = valor - meta if valor is not None and meta is not None else None
         status = "Acima da meta" if diff is not None and diff >= 0 else ("Abaixo da meta" if diff is not None else "Sem meta")
         status_cls = "ok" if diff is not None and diff >= 0 else ("bad" if diff is not None else "neutral")
         selected_label = _row_month_label(selected)
+        if selected.get("_acuracia_previa") is True:
+            status, status_cls = "Parcial S2", "neutral"
     return f'''<div class="ind-kpis">
       <div class="ind-kpi"><div class="ind-kpi-label">RESULTADO SELECIONADO</div><div class="ind-kpi-value">{_pct(valor)}</div><div class="ind-kpi-sub">{selected_label}</div></div>
       <div class="ind-kpi"><div class="ind-kpi-label">META</div><div class="ind-kpi-value">{_pct(meta) if meta is not None else '—'}</div><div class="ind-kpi-sub">Referência do lançamento</div></div>
@@ -135,7 +137,7 @@ def _chart(rows, title, chart_key, pending=()):
     labels = [_row_month_label(r) for r in rows]
     positions, ticks, pending_positions = _chart_axis(rows, pending)
     values = [float(r.get("valor") or 0) for r in rows]
-    metas = [float(r.get("meta") or 0) for r in rows]
+    metas = [float(r["meta"]) if pd.notna(r.get("meta")) else None for r in rows]
 
     config = st.session_state.get("config") or {}
     palette = brand_palette(config.get("tema") != "Escuro")
@@ -144,12 +146,13 @@ def _chart(rows, title, chart_key, pending=()):
         x=positions,
         y=values,
         name="Resultado",
-        marker=dict(color=SETTA_YELLOW, line=dict(color=SETTA_YELLOW, width=0)),
+        marker=dict(color=["#537898" if row.get("_acuracia_previa") is True else SETTA_YELLOW for row in rows],
+                    line=dict(width=0)),
         text=[_pct(v) for v in values],
         textposition="outside",
         textfont=dict(color=palette["ink"], size=12),
-        customdata=[[labels[i], metas[i]] for i in range(len(rows))],
-        hovertemplate="%{customdata[0]}<br>Resultado: %{y:.2f}%<br>Meta: %{customdata[1]:.2f}%<extra>Clique para selecionar</extra>",
+        customdata=[[labels[i], _pct(metas[i])] for i in range(len(rows))],
+        hovertemplate="%{customdata[0]}<br>Resultado: %{y:.2f}%<br>Meta: %{customdata[1]}<extra>Clique para selecionar</extra>",
         cliponaxis=False,
     ))
     fig.add_trace(go.Scatter(
@@ -160,7 +163,7 @@ def _chart(rows, title, chart_key, pending=()):
     ))
     # Altura e eixos dimensionados para leitura confortável em monitores e notebooks.
     chart_height = 332 if len(ticks) <= 12 else 370
-    axis_max = max(105.0, max(values + metas, default=0) * 1.08)
+    axis_max = max(105.0, max(values + [meta for meta in metas if meta is not None], default=0) * 1.08)
     for x in pending_positions:
         fig.add_vrect(x0=x-.43, x1=x+.43, fillcolor="rgba(255,187,0,.09)",
                       line_width=0, layer="below")
@@ -209,7 +212,7 @@ def _alterar_visao_indicador(state_key: str, selected_key: str, value: str) -> N
     st.session_state[selected_key] = None
 
 
-def _render_indicator(name, rows, index, *, erro_acuracia=False):
+def _render_indicator(name, rows, index, *, erro_acuracia=False, previas=None):
     state_key = f"ind_view_{index}"
     selected_key = f"ind_selected_{index}"
     if state_key not in st.session_state:
@@ -218,7 +221,8 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False):
         st.session_state[selected_key] = None
 
     view = st.session_state[state_key]
-    chart_rows = _prepare_rows(rows, view)
+    previews = linhas_previa_acuracia(rows, previas) if name == "ACURÁCIA DE ESTOQUE" else []
+    chart_rows = _prepare_rows(rows + previews, view)
     if not chart_rows:
         st.session_state[selected_key] = None
 
@@ -242,7 +246,15 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False):
             selected_index = None
             st.session_state[selected_key] = None
 
-        pending = _pending_accuracy_months(rows) if name == "ACURÁCIA DE ESTOQUE" else []
+        pending = _pending_accuracy_months(rows + previews) if name == "ACURÁCIA DE ESTOQUE" else []
+        if previews:
+            latest_preview = max(previews, key=lambda row: row["competencia"])
+            cutoff = datetime.fromisoformat(latest_preview["competencia"]).strftime("%d/%m")
+            codes = f"{latest_preview['codigos_saldo_positivo']:,}".replace(",", ".")
+            count = latest_preview["movimentos_ajuste"]
+            st.markdown(f'<p class="gestao-kpi-pendente"><strong>Parcial S2 até {cutoff}:</strong> '
+                        f'{codes} códigos com saldo positivo, {count} ajustes do Kardex. '
+                        'Não é o fechamento.</p>', unsafe_allow_html=True)
         if pending:
             labels_pending = ", ".join(_month_label(month + "-01") for month in pending)
             st.markdown(f'<p class="gestao-kpi-pendente"><strong>{labels_pending}:</strong> '
@@ -254,7 +266,9 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False):
             st.markdown('''<div class="ind-chart-head">
               <div class="ind-chart-title">Comparativo histórico</div>
               <div class="ind-legend"><span><i class="ind-dot result"></i>Resultado</span>
-              <span><i class="ind-dot target"></i>Meta</span></div></div>''', unsafe_allow_html=True)
+              <span><i class="ind-dot target"></i>Meta</span>'''
+                + ('<span><i class="ind-dot partial"></i>Parcial S2</span>' if previews else '')
+                + '</div></div>', unsafe_allow_html=True)
             clicked = _chart(chart_rows, name, f"ind_chart_{index}_{view}", pending=pending)
 
         if clicked is not None:
@@ -278,9 +292,12 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False):
 
 def render_indicadores(indicadores):
     # Assinatura de entrada estável, inclusive durante uma atualização do app.
-    erro_acuracia = False
+    erro_acuracia, previas = False, {}
     if isinstance(indicadores, tuple):
-        indicadores, erro_acuracia = indicadores
+        if len(indicadores) == 3:
+            indicadores, erro_acuracia, previas = indicadores
+        else:
+            indicadores, erro_acuracia = indicadores
     groups = {"ACURÁCIA DE ESTOQUE": [], "ENTREGAS NO PRAZO": [], "5S": [], "PRODUTIVIDADE": []}
     aliases = {
         "ACURACIDADE DE ESTOQUE": "ACURÁCIA DE ESTOQUE",
@@ -317,7 +334,7 @@ def render_indicadores(indicadores):
     .ind-legend{display:flex;align-items:center;gap:18px;margin:0;font-size:12px;color:var(--setta-muted)}
     .ind-legend span{display:flex;align-items:center;gap:7px}
     .ind-dot{display:inline-block;width:17px;height:5px;border-radius:6px}
-    .ind-dot.result{background:var(--setta-brand)}.ind-dot.target{background:var(--setta-ink)}
+    .ind-dot.partial{background:#537898}.ind-dot.result{background:var(--setta-brand)}.ind-dot.target{background:var(--setta-ink)}
     .ind-actions-title{font-size:12px;font-weight:850;color:var(--setta-muted);letter-spacing:.5px;text-transform:uppercase;margin:18px 2px 10px;padding-top:15px;border-top:1px solid var(--setta-line)}
     div[data-testid="stExpander"]{margin-top:8px!important;margin-bottom:8px!important}
     div[data-testid="stExpander"] details summary{min-height:48px!important;display:flex!important;align-items:center!important}
@@ -335,7 +352,7 @@ def render_indicadores(indicadores):
     name = st.radio("Indicador", options, key="gestao_indicador_aba", horizontal=True,
                     label_visibility="collapsed")
     if name:
-        _render_indicator(name, groups[name], options.index(name)+1, erro_acuracia=erro_acuracia)
+        _render_indicator(name, groups[name], options.index(name)+1, erro_acuracia=erro_acuracia, previas=previas)
 
     st.markdown('<div class="ind-export-label">DIVULGAÇÃO · FECHAMENTO MENSAL</div>', unsafe_allow_html=True)
     meses = meses_disponiveis(indicadores or [])
