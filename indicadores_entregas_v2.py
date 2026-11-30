@@ -17,18 +17,38 @@ from otif_atualizacao import atualizar_parcial, gravar_parcial, ler_registro
 
 INDICADOR = "ENTREGAS NO PRAZO"
 TZ_APP = ZoneInfo("America/Sao_Paulo")
-LOGIC_VERSION = "2026-11-06-otif-almox-solicitacoes-por-data-v9"
+LOGIC_VERSION = "2026-11-30-otif-almox-lotes-mes-v10"
 TOL = 1e-9
 
 
-def normalizar_necessidade_relatorio_geral(rel: pd.DataFrame) -> pd.DataFrame:
-    """Uma necessidade por OP/produto/data, somando solicitacoes distintas.
-
-    Quantidades de atendimento/separacao seguem por linha de lote, sem
-    deduplicacao. Esta funcao exige a data de solicitacao ja normalizada.
-    """
+def normalizar_necessidade_relatorio_geral(rel: pd.DataFrame, *, padrao_central=False) -> pd.DataFrame:
+    """Preserva lotes do MES e ainda aceita o arquivo histórico sem saldo."""
     out = rel.copy()
     chaves = ["Projeto_Código", "Data Solicitação"]
+    saldo = "Qtd Pendência Fonte"
+    if saldo in out.columns:
+        quantidades = out[["Qtd Necessária", "Qtd Atendida", saldo]]
+        if quantidades.isna().any().any() or (quantidades < 0).any().any():
+            raise ValueError("Relatório Geral: necessidade, atendimento ou pendência inválida.")
+        delta = out["Qtd Necessária"] - out["Qtd Atendida"] - out[saldo]
+        if (delta.abs() <= 0.000001).all():
+            modo = "NOVO_16_11_POR_LINHA"
+        elif not padrao_central:
+            totais = out.groupby(chaves, sort=False, dropna=False)[["Qtd Necessária", "Qtd Atendida"]].sum()
+            final = out.groupby(chaves, sort=False, dropna=False)[saldo].last()
+            esperado = (totais["Qtd Necessária"] - totais["Qtd Atendida"]).clip(lower=0)
+            if not ((final - esperado).abs() <= 0.000001).all():
+                raise ValueError("Relatório Geral: saldo por lote e saldo final legado não conciliam.")
+            modo = "LEGADO_13_11_SALDO_FINAL"
+        else:
+            raise ValueError("Relatório Geral da Central: necessidade, atendimento e pendência por lote não conciliam.")
+        out["Qtd Necessária Fonte"] = out["Qtd Necessária"]
+        out["Necessidade divergente na origem"] = False
+        out["Linha de necessidade contabilizada"] = True
+        out.attrs["modo"] = modo
+        return out
+    if padrao_central:
+        raise ValueError("Relatório Geral da Central: coluna Qtd. pendências ausente para validar os lotes.")
     primeiro_valor = out.groupby(
         chaves, sort=False, dropna=False
     )["Qtd Necessária"].transform("first")
@@ -43,6 +63,7 @@ def normalizar_necessidade_relatorio_geral(rel: pd.DataFrame) -> pd.DataFrame:
     out["Necessidade divergente na origem"] = divergencia
     out.loc[repetidas, "Qtd Necessária"] = 0.0
     out["Linha de necessidade contabilizada"] = ~repetidas
+    out.attrs["modo"] = "LEGADO_NECESSIDADE_REPETIDA"
     return out
 
 
@@ -132,6 +153,16 @@ def _num(value):
         return float(s)
     except Exception:
         return 0.0
+
+
+def _num_serie_lotes(series):
+    # Não transforme célula inválida em zero: isso mascararia uma divergência.
+    texto = series.astype("string").str.strip()
+    with_comma = texto.str.contains(",", regex=False, na=False)
+    texto.loc[with_comma] = (
+        texto.loc[with_comma].str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
+    )
+    return pd.to_numeric(texto, errors="coerce").astype(float).replace([float("inf"), float("-inf")], float("nan"))
 
 
 def _num_series(series):
@@ -347,6 +378,8 @@ def calcular_entregas_v2(
     mrp_file,
     data_registro: date | None = None,
     competencia_ref: date | None = None,
+    *,
+    padrao_central: bool = False,
 ):
     data_registro = data_registro or _agora_local().date()
     competencia_ref = competencia_ref or data_registro
@@ -429,13 +462,19 @@ def calcular_entregas_v2(
     rel["Projeto"] = rel["Projeto"].map(_norm_project)
     rel["Código normalizado"] = rel["Código"].map(_norm_code)
     rel["Projeto_Código"] = rel["Projeto"] + "_" + rel["Código normalizado"]
-    rel["Qtd Necessária"] = _num_series(rel["Qtd Necessária"])
-    rel["Qtd Atendida"] = _num_series(rel["Qtd Atendida"])
+    parser = _num_serie_lotes if "Qtd. pendências" in rel_raw else _num_series
+    rel["Qtd Necessária"] = parser(rel["Qtd Necessária"])
+    rel["Qtd Atendida"] = parser(rel["Qtd Atendida"])
+    if "Qtd. pendências" in rel_raw:
+        rel["Qtd Pendência Fonte"] = parser(rel_raw["Qtd. pendências"])
     rel["Qtd Atendida Efetiva"] = rel[["Qtd Necessária", "Qtd Atendida"]].min(axis=1)
     rel["Data Solicitação"] = _to_dates(rel["Data Solicitação"]).dt.normalize()
-    # Uma linha por solicitacao (OP/produto/data), preservando outras datas.
-    # O atendimento continua somando as linhas reais por lote.
-    rel = normalizar_necessidade_relatorio_geral(rel)
+    # Valide as linhas que entram na apuração. Datas de atendimento ficam por lote.
+    rel["Data CM"] = rel["Projeto"].map(cm_map)
+    rel = normalizar_necessidade_relatorio_geral(
+        rel.loc[rel["Data CM"].notna()].copy(), padrao_central=padrao_central
+    )
+    relatorio_modo = rel.attrs["modo"]
     rel["Data Separação"] = _to_dates(rel["Data Separação"]).dt.normalize()
     rel["Data Conferência"] = _to_dates(rel["Data Conferência"]).dt.normalize()
     rel["Data CM"] = rel["Projeto"].map(cm_map)
@@ -666,6 +705,7 @@ def calcular_entregas_v2(
 
     return {
         "data_registro": data_registro.isoformat(),
+        "relatorio_modo": relatorio_modo,
         "competencia": competencia.isoformat(),
         "status_competencia": status_competencia,
         "periodo_inicio": periodo_inicio.isoformat(),
@@ -865,6 +905,7 @@ def _payload_resultado(resultado, meta):
         "for022_sha256", "cadastro_nome", "cadastro_sha256", "mrp_nome", "mrp_sha256",
     ]
     audit = {k: resultado[k] for k in audit_keys}
+    audit["relatorio_modo"] = resultado.get("relatorio_modo")
     if "central_otif" in resultado:
         audit["central_otif"] = resultado["central_otif"]
     payload = {
@@ -931,7 +972,7 @@ def sincronizar_otif_atual():
         hoje, _ultimo_dia_mes(hoje).isoformat(),
         ler_status=ler_status_otif_central,
         baixar=carregar_otif_central,
-        calcular=calcular_entregas_v2,
+        calcular=lambda *args: calcular_entregas_v2(*args, padrao_central=True),
         ler_registro=lambda competencia: ler_registro(get_client(), competencia),
         salvar=salvar, regra=LOGIC_VERSION,
     )
@@ -1062,7 +1103,8 @@ def render_alimentacao_entregas_v2(indicadores):
                 try:
                     with st.spinner(f"Fechando competência {competencia_anterior.strftime('%m/%Y')}..."):
                         resultado_anterior = calcular_entregas_v2(
-                            relatorio, for022, cadastro, mrp, hoje, anterior_ref
+                            relatorio, for022, cadastro, mrp, hoje, anterior_ref,
+                            padrao_central=(fonte == "CENTRAL SETTA · API"),
                         )
                         meta_anterior = _meta_mensal(anterior_ref)
                         acao_anterior, snap_anterior = _salvar(resultado_anterior, meta_anterior)
@@ -1109,7 +1151,10 @@ def render_alimentacao_entregas_v2(indicadores):
         if st.session_state.get("otif_fingerprint") != fingerprint:
             try:
                 with st.spinner("Aplicando o funil de elegibilidade e atualizando a competência mensal..."):
-                    resultado = calcular_entregas_v2(relatorio, for022, cadastro, mrp, hoje, hoje)
+                    resultado = calcular_entregas_v2(
+                        relatorio, for022, cadastro, mrp, hoje, hoje,
+                        padrao_central=(fonte == "CENTRAL SETTA · API"),
+                    )
                     acao_atual, snapshot_atual = _salvar(resultado, meta)
                 st.session_state["otif_resultado"] = resultado
                 st.session_state["otif_fingerprint"] = fingerprint

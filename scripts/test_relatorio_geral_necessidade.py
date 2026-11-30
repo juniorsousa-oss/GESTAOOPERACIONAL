@@ -38,3 +38,32 @@ else:
 assert "rel_raw.iloc[:, 8]" not in codigo
 assert '"Qtd Necessária": "Qtd. necessária"' in codigo
 print("GESTAO_OPERACIONAL_RELATORIO_GERAL_NECESSIDADE_UNICA_OK")
+
+# Contrato oficial de 16/11: duas necessidades iguais também são lotes distintos.
+lotes = linhas.iloc[[0, 1, 3, 4]].reset_index(drop=True).copy()
+lotes["Qtd Necessária"] = [2., 1., 2., 4.]
+lotes["Qtd Atendida"] = [2., 1., 1., 2.]
+lotes["Qtd Pendência Fonte"] = [0., 0., 1., 2.]
+fn = escopo["normalizar_necessidade_relatorio_geral"]
+novo = fn(lotes, padrao_central=True)
+assert novo["Qtd Necessária"].sum() == 9
+assert novo.attrs["modo"] == "NOVO_16_11_POR_LINHA"
+assert novo["Linha de necessidade contabilizada"].all()
+
+iguais = lotes.copy()
+iguais.loc[1, "Qtd Necessária"] = 2
+iguais.loc[1, "Qtd Pendência Fonte"] = 1
+assert fn(iguais, padrao_central=True)["Qtd Necessária"].sum() == 10
+assert fn(iguais, padrao_central=True).groupby(["Projeto_Código", "Data Solicitação"])["Qtd Necessária"].sum().tolist() == [4, 2, 4]
+
+cumulativo = lotes.copy()
+cumulativo.loc[0, "Qtd Pendência Fonte"] = 1
+assert fn(cumulativo).attrs["modo"] == "LEGADO_13_11_SALDO_FINAL"
+for invalida in (cumulativo, lotes.drop(columns="Qtd Pendência Fonte"), lotes.assign(**{"Qtd Pendência Fonte": [-1, 0, 1, 2]})):
+    try:
+        fn(invalida, padrao_central=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Central deve bloquear saldo de lote ausente, inválido ou cumulativo")
+print("GESTAO_OPERACIONAL_LOTES_API_1611_OK")
