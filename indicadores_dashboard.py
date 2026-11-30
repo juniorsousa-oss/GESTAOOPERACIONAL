@@ -236,7 +236,11 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False):
                 st.caption("Estrutura preparada. O histórico detalhado será habilitado quando a regra deste indicador for construída.")
 
 
-def render_indicadores(indicadores, *, erro_acuracia=False):
+def render_indicadores(indicadores):
+    # Assinatura de entrada estável, inclusive durante uma atualização do app.
+    erro_acuracia = False
+    if isinstance(indicadores, tuple):
+        indicadores, erro_acuracia = indicadores
     groups = {"ACURÁCIA DE ESTOQUE": [], "ENTREGAS NO PRAZO": [], "5S": [], "PRODUTIVIDADE": []}
     aliases = {
         "ACURACIDADE DE ESTOQUE": "ACURÁCIA DE ESTOQUE",
