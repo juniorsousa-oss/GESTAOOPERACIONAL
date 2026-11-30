@@ -13,6 +13,7 @@ for _module_name in (
     "indicadores_pdf",
     "indicadores_regras",
     "indicadores_api",
+    "otif_atualizacao",
     "indicadores_entregas_v2",
     "indicadores_acuracia",
     "indicadores_historico",
@@ -54,7 +55,20 @@ if _import_anchor not in _source:
     raise RuntimeError("Ponto de importação do controle de acesso não encontrado.")
 _source = _source.replace(_import_anchor, _import_anchor + _access_import, 1)
 
-_page_config_anchor = (
+_page# Rodar a parcial automática só para uma sessão com permissão de editar indicadores.
+_otif_anchor = '    render_indicadores(indicadores)\n'
+if _otif_anchor not in _source:
+    raise RuntimeError("Painel de indicadores não encontrado.")
+_source = _source.replace(
+    _otif_anchor,
+    '    if permissao(_acesso_perfil,"indicadores","editar"):\n'
+    '        from indicadores_entregas_v2 import render_sincronizacao_otif\n'
+    '        render_sincronizacao_otif(indicadores_dashboard_atuais.clear)\n'
+    + _otif_anchor,
+    1,
+)
+
+_config_anchor = (
     'st.set_page_config(page_title="GESTÃO | SETTA", page_icon="assets/mrp_setta_icon.png", '
     'layout="wide", initial_sidebar_state="expanded")\n'
 )
