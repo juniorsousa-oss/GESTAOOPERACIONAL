@@ -283,7 +283,7 @@ body:has(.gestao-v2-header) [data-testid="stMain"] :is(
 }
 body:has(.gestao-v2-header) [data-testid="stMain"] :is(
   button[data-testid^="stBaseButton-primary"], a[data-testid="stBaseLinkButton-primary"]
-):hover:not(:disabled):not([aria-disabled="true"]) {
+):where(:hover:not(:disabled):not([aria-disabled="true"])) {
   background:#424242!important;border-color:#424242!important;color:#fff!important;
 }
 body:has(.gestao-v2-header) [data-testid="stMain"] :is(
@@ -293,7 +293,7 @@ body:has(.gestao-v2-header) [data-testid="stMain"] :is(
 }
 body:has(.gestao-v2-header) [data-testid="stMain"] :is(
   button[data-testid^="stBaseButton-secondary"], a[data-testid="stBaseLinkButton-secondary"]
-):hover:not(:disabled):not([aria-disabled="true"]) {
+):where(:hover:not(:disabled):not([aria-disabled="true"])) {
   background:#f5f5f5!important;border-color:#525252!important;color:#333333!important;
 }
 body:has(.gestao-v2-header) [data-testid="stMain"] :is([class*="st-key-ind_all_"],[class*="st-key-ind_month_"])
