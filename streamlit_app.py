@@ -8,16 +8,19 @@ import re
 # Streamlit reexecuta o arquivo principal a cada clique. Reimportar 8 módulos
 # em toda interação causava travamentos perceptíveis, especialmente no painel.
 # Só invalidamos o módulo se seu arquivo realmente mudou em disco.
+# Borda de publicação: recarregar dependências antes de seus importadores.
 for _module_name in (
-    "indicadores_dashboard",
+    "ui_refinements",
+    "gestao_shell",
     "indicadores_pdf",
     "indicadores_regras",
     "indicadores_api",
+    "indicadores_historico",
     "otif_atualizacao",
     "indicadores_entregas_v2",
     "indicadores_acuracia",
-    "indicadores_historico",
     "controle_acesso",
+    "indicadores_dashboard",
 ):
     _module = sys.modules.get(_module_name)
     if _module is None:
@@ -235,4 +238,20 @@ if _old_edit not in _source:
     raise RuntimeError("Edição de foto não encontrada para otimização.")
 _source=_source.replace(_old_edit,_new_edit,1)
 
-exec(compile(_source,"streamlit_app_original.py","exec"),globals(),globals())
+try:
+    exec(compile(_source,"streamlit_app_original.py","exec"),globals(),globals())
+finally:
+    # Registrar também módulos importados durante a primeira execução (inclusive
+    # login interrompido por st.stop), antes que a próxima versão chegue.
+    for _loaded_name in (
+        "ui_refinements", "gestao_shell", "indicadores_pdf", "indicadores_regras",
+        "indicadores_api", "indicadores_historico", "otif_atualizacao",
+        "indicadores_entregas_v2", "indicadores_acuracia", "controle_acesso", "indicadores_dashboard",
+    ):
+        _loaded = sys.modules.get(_loaded_name)
+        _loaded_path = getattr(_loaded, "__file__", None)
+        if _loaded_path and not hasattr(_loaded, "_setta_mtime_ns"):
+            try:
+                _loaded._setta_mtime_ns = Path(_loaded_path).stat().st_mtime_ns
+            except OSError:
+                pass

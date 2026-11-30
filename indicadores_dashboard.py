@@ -11,7 +11,8 @@ from ui_refinements import SETTA_YELLOW, brand_palette
 from indicadores_pdf import EXPORT_LAYOUT_VERSION, gerar_pdf_indicadores
 from indicadores_regras import consolidar_ultimo_por_mes, meses_disponiveis, preparar_exportacao, rotulo_mes
 from indicadores_entregas_v2 import render_alimentacao_entregas_v2
-from indicadores_acuracia import INICIO as ACURACIA_INICIO, linhas_previa_acuracia, render_alimentacao_acuracia, render_detalhes_previa
+import indicadores_acuracia as _acuracia
+from indicadores_acuracia import INICIO as ACURACIA_INICIO, linhas_previa_acuracia, render_alimentacao_acuracia
 from indicadores_historico import render_historico_otif
 
 
@@ -265,9 +266,11 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False, previas=None):
             selected = chart_rows[selected_index if selected_index is not None else -1]
             # A consolidação mensal via Pandas converte contagens de colunas
             # esparsas em floats. Os detalhes leem o registro validado original.
-            render_detalhes_previa(next(
-                (p for p in previews if p["competencia"] == selected.get("competencia")), None,
-            ))
+            render_details = getattr(_acuracia, "render_detalhes_previa", None)
+            if render_details is not None:
+                render_details(next(
+                    (p for p in previews if p["competencia"] == selected.get("competencia")), None,
+                ))
         # O gráfico e o cabeçalho agora compartilham o MESMO container.
         # Antes, tags HTML divididas entre st.markdown não envolviam o Plotly.
         with st.container(border=True):

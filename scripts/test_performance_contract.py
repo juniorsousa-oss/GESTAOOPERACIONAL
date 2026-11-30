@@ -52,7 +52,14 @@ for code, gate, expensive in (
     assert code.index(gate) < code.index(expensive), expensive
 
 assert "sys.modules.pop(_module_name, None)" not in source("streamlit_app.py")
-assert "importlib.reload(_module)" in source("streamlit_app.py")
+entry = source("streamlit_app.py")
+assert "importlib.reload(_module)" in entry
+reload_sequence = entry.split("for _module_name in (", 1)[1].split("):", 1)[0]
+assert reload_sequence.index('"indicadores_acuracia"') < reload_sequence.index('"indicadores_dashboard"')
+assert "render_detalhes_previa" not in next(
+    line for line in source("indicadores_dashboard.py").splitlines()
+    if line.startswith("from indicadores_acuracia import ")
+)
 assert "@st.cache_data(ttl=120, max_entries=1, show_spinner=False)" in app
 assert "carregar_configuracoes.clear()" in app
 assert "def logo_sidebar_compacta(" in app
