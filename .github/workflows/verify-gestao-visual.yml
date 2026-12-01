@@ -21,9 +21,14 @@ on:
       - "scripts/test_gestao_shell_navigation.py"
       - ".streamlit/config.toml"
       - "scripts/test_performance_contract.py"
+      - "scripts/test_gestao_team_flow.py"
+      - "indicadores_historico.py"
       - "scripts/test_relatorio_geral_necessidade.py"
       - "indicadores_entregas_v2.py"
       - "indicadores_acuracia.py"
+      - "indicadores_export_auditoria.py"
+      - "scripts/test_export_auditoria_indicadores.py"
+      - "setta_excel.py"
       - "scripts/test_acuracia_fechamento.py"
       - ".github/workflows/verify-gestao-visual.yml"
   pull_request:
@@ -45,9 +50,14 @@ on:
       - "scripts/test_gestao_shell_navigation.py"
       - ".streamlit/config.toml"
       - "scripts/test_performance_contract.py"
+      - "scripts/test_gestao_team_flow.py"
+      - "indicadores_historico.py"
       - "scripts/test_relatorio_geral_necessidade.py"
       - "indicadores_entregas_v2.py"
       - "indicadores_acuracia.py"
+      - "indicadores_export_auditoria.py"
+      - "scripts/test_export_auditoria_indicadores.py"
+      - "setta_excel.py"
       - "scripts/test_acuracia_fechamento.py"
   workflow_dispatch:
 
@@ -79,12 +89,14 @@ jobs:
       - name: Validar layout novo do Relatorio Geral
         run: python scripts/test_relatorio_geral_necessidade.py
       - name: Instalar Streamlit para teste de integração
-        run: python -m pip install "streamlit==1.54.0" "plotly>=5.24,<7" "supabase==2.31.0" "reportlab>=4.2,<5"
+        run: python -m pip install -r requirements.txt
       - name: Validar Acurácia de Estoque e regressão do OTIF
         run: |
           python scripts/test_acuracia_fechamento.py
+          python scripts/test_export_auditoria_indicadores.py
           python scripts/test_entrypoint_otif.py
           python scripts/test_gestao_shell_and_accuracy_pending.py
           python scripts/test_gestao_shell_navigation.py
+          python scripts/test_gestao_team_flow.py
       - name: Validar envio e descarte de credenciais do login nativo
         run: python scripts/test_login_nativo.py

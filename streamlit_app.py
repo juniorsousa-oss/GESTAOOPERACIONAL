@@ -1,5 +1,5 @@
 from pathlib import Path
-# DEPLOY_VERSION: login-mrp-1to1-v2
+# DEPLOY_VERSION: setta-auditoria-fluidez-v1
 import importlib
 import sys
 import re
@@ -11,10 +11,10 @@ import re
 # Borda de publicação: recarregar dependências antes de seus importadores.
 # Uma revisão explícita corrige processos que haviam registrado o mtime novo
 # quando ainda tinham o módulo antigo em memória.
-_SETTA_PRESENTATION_REVISION = "fechamento-marca-v1"
+_SETTA_PRESENTATION_REVISION = "auditoria-fluidez-v1"
 _SETTA_PRESENTATION_MODULES = frozenset({
     "ui_refinements", "gestao_shell", "indicadores_pdf",
-    "indicadores_acuracia", "indicadores_dashboard",
+    "indicadores_acuracia", "indicadores_export_auditoria", "indicadores_dashboard",
 })
 for _module_name in (
     "ui_refinements",
@@ -27,6 +27,8 @@ for _module_name in (
     "indicadores_entregas_v2",
     "indicadores_acuracia",
     "controle_acesso",
+    "setta_excel",
+    "indicadores_export_auditoria",
     "indicadores_dashboard",
 ):
     _module = sys.modules.get(_module_name)
@@ -176,9 +178,9 @@ _source = _source.replace(
 # -----------------------------------------------------------------------------
 # Fotos de colaboradores
 # Antes a tela de equipes fazia SELECT * e transferia cerca de 20 MB de fotos
-# Base64 em cada leitura. Agora a listagem usa somente thumbnails pequenas.
-# Para registros antigos ainda sem thumbnail, ela é criada automaticamente na
-# primeira visualização e passa a ser reutilizada nas próximas consultas.
+# Base64 em cada leitura. A listagem usa thumbnails pequenas.
+# Fotos antigas só são consultadas se há metadados de uma foto cadastrada.
+# A renderização nunca grava alterações; cadastro/edição geram thumbnails.
 # -----------------------------------------------------------------------------
 _photo_block = re.compile(
     r"def df\(data\):return pd\.DataFrame\(data\) if data else pd\.DataFrame\(\)\n\n"
@@ -214,11 +216,7 @@ def carregar_foto_visual(colaborador_id,atualizado_em=""):
             thumb=criar_thumb_base64(base64.b64decode(original))
         except Exception:
             thumb=""
-        if thumb:
-            try:get_client().table("almox_colaboradores").update({"foto_thumb_base64":thumb}).eq("id",colaborador_id).execute()
-            except Exception:pass
-            return thumb, "image/jpeg"
-        return original, mime
+        return (thumb, "image/jpeg") if thumb else ("", mime)
     except Exception:
         return "", "image/jpeg"
 
@@ -226,7 +224,7 @@ def foto_html(c,tamanho=72):
     if not c:return '<div class="ge-avatar-fallback">?</div>'
     b64=c.get("foto_thumb_base64") or ""
     mime="image/jpeg" if b64 else (c.get("foto_mime") or "image/jpeg")
-    if not b64 and c.get("id"):
+    if not b64 and c.get("id") and (c.get("foto_nome") or c.get("foto_mime")):
         b64,mime=carregar_foto_visual(str(c.get("id")),str(c.get("atualizado_em") or ""))
     if b64:return f'<img class="ge-avatar-img" style="width:{tamanho}px;height:{tamanho}px" src="data:{mime};base64,{b64}">'
     nome=(c.get("nome") or "?").strip();return f'<div class="ge-avatar-fallback" style="width:{tamanho}px;height:{tamanho}px">{nome[:1].upper()}</div>'
@@ -264,7 +262,8 @@ finally:
     for _loaded_name in (
         "ui_refinements", "gestao_shell", "indicadores_pdf", "indicadores_regras",
         "indicadores_api", "indicadores_historico", "otif_atualizacao",
-        "indicadores_entregas_v2", "indicadores_acuracia", "controle_acesso", "indicadores_dashboard",
+        "indicadores_entregas_v2", "indicadores_acuracia", "controle_acesso",
+        "setta_excel", "indicadores_export_auditoria", "indicadores_dashboard",
     ):
         _loaded = sys.modules.get(_loaded_name)
         _loaded_path = getattr(_loaded, "__file__", None)

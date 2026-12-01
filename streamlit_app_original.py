@@ -272,7 +272,15 @@ elif pagina=="equipes":
         ("Colaboradores alocados", sum(1 for x in ativos_colaboradores if x.get("equipe_id"))),
         ("Sem equipe", sum(1 for x in ativos_colaboradores if not x.get("equipe_id"))),
     ]
-    tab_geral,tab_organograma,tab_equipes,tab_colaboradores,tab_carreira=st.tabs(["VISÃO GERAL","ORGANOGRAMA","EQUIPES","COLABORADORES",txt("titulo_carreira").upper()])
+    secoes_equipes = {
+        "geral": "VISÃO GERAL", "organograma": "ORGANOGRAMA", "equipes": "EQUIPES",
+        "colaboradores": "COLABORADORES", "carreira": txt("titulo_carreira").upper(),
+    }
+    secao_equipes = st.radio(
+        "Seção de gestão de equipes", list(secoes_equipes),
+        format_func=secoes_equipes.__getitem__, horizontal=True,
+        key="gestao_secao_equipes", label_visibility="collapsed", width="stretch",
+    )
 
     @st.dialog("Criar equipe")
     def dialog_nova_equipe():
@@ -329,7 +337,7 @@ elif pagina=="equipes":
             if save_global_config():st.success("Meta adicionada.");st.rerun()
             else:st.error("Não foi possível salvar a meta.")
 
-    with tab_geral:
+    if secao_equipes == "geral":
         render_team_summary(st, resumo_equipes)
         st.markdown('<div class="ge-tabs-note">Visão consolidada da estrutura do almoxarifado, equipes, pessoas e distribuição atual.</div>',unsafe_allow_html=True);a,b=st.columns([1.15,.85])
         max_equipes=max([sum(1 for c in ativos_colaboradores if str(c.get("equipe_id"))==str(e.get("id"))) for e in ativos_equipes] or [1])
@@ -356,7 +364,7 @@ elif pagina=="equipes":
             cards.append(f'<div class="ge-admissao-card"><div class="ge-admissao-photo">{foto_html(c,60)}</div><div class="ge-admissao-name">{nome_curto(c.get("nome"))}</div><div class="ge-admissao-date">{data_txt}</div></div>')
         if cards:st.markdown('<div class="panel ge-admissoes-panel"><div class="ge-panel-title">ADMISSÕES MAIS RECENTES</div><div class="ge-admissoes-grid">'+''.join(cards)+'</div></div>',unsafe_allow_html=True)
 
-    with tab_equipes:
+    if secao_equipes == "equipes":
         st.markdown('<div class="ge-tabs-note">Cada equipe aparece como um painel operacional, com objetivo, responsável, tarefas, integrantes e metas.</div>',unsafe_allow_html=True)
         if st.button("CRIAR EQUIPE",type="primary",use_container_width=True,key="abrir_nova_equipe"):dialog_nova_equipe()
         filtro=st.text_input("Buscar equipe",placeholder="Digite parte do nome...",key="busca_equipe");exib=[x for x in equipes_raw if filtro.strip().casefold() in (x.get("nome") or "").casefold()]
@@ -368,43 +376,60 @@ elif pagina=="equipes":
             st.markdown(f'<div class="ge-team-card"><div class="ge-team-head"><div><div class="ge-team-title"><span>●</span> {e.get("nome","")}</div><div class="ge-team-objective">{e.get("objetivo") or "Objetivo não informado."}</div></div><div class="ge-team-status">{"ATIVA" if e.get("ativo",True) else "INATIVA"}</div></div><div class="ge-team-grid"><div class="ge-info-box"><div class="ge-info-label">Responsável</div><div style="margin-top:10px;display:flex;align-items:center;gap:11px">{resp_html}</div></div><div class="ge-info-box"><div class="ge-info-label">Integrantes</div><div class="ge-info-value">{len(membros)} colaborador(es)</div><div class="ge-info-label" style="margin-top:14px">Tarefas</div><div class="ge-info-value">{len(e.get("tarefas") or [])} atividade(s)</div></div><div class="ge-info-box"><div class="ge-info-label">Tarefas principais</div>{tarefas}</div></div><div class="ge-info-box" style="margin-top:14px"><div class="ge-info-label">EQUIPE</div>{membros_html}</div></div>',unsafe_allow_html=True)
             a,b,c,d=st.columns(4)
             with a:
-                if st.button("ADICIONAR COLABORADOR",key=f"add_{eid}",use_container_width=True):
-                    disponiveis=[c for c in ativos_colaboradores if str(c.get("equipe_id"))!=eid]
-                    opts={f"{c.get('nome','')} — {c.get('matricula') or 'sem matrícula'}":c.get("id") for c in disponiveis}
-                    with st.popover(f"ADICIONAR COLABORADORES — {e.get('nome','')}"):
-                        with st.form(f"form_add_{eid}"):
-                            sel=st.multiselect("Colaboradores",list(opts.keys()));ok=st.form_submit_button("ADICIONAR",type="primary",use_container_width=True)
-                        if ok:
-                            if not sel:st.warning("Selecione pelo menos um colaborador.")
-                            else:
-                                for label in sel:vincular_colaborador_a_equipe(opts[label],eid,e.get("nome"))
-                                registrar_historico("colaboradores_equipe",f"Colaboradores adicionados: {e.get('nome','')}",{"equipe_id":eid,"colaborador_ids":[opts[x] for x in sel]});st.rerun()
+                st.button("ADICIONAR COLABORADOR",key=f"add_{eid}",use_container_width=True,
+                          on_click=st.session_state.__setitem__, args=("gestao_acao_equipe", (eid, "adicionar")))
             with b:
                 if st.button("METAS DA EQUIPE",key=f"metas_{eid}",use_container_width=True):dialog_metas_equipe(e)
             with c:
-                if st.button("DEFINIR RESPONSÁVEL",key=f"resp_{eid}",use_container_width=True):
-                    opts={"Nenhum":None};
-                    for col in ativos_colaboradores:opts[f"{col.get('nome','')} — {col.get('funcao') or 'Sem função'}"]=col.get("id")
-                    with st.popover(f"RESPONSÁVEL — {e.get('nome','')}"):
-                        with st.form(f"form_resp_{eid}"):
-                            labels=list(opts.keys());atual=e.get("responsavel_id");idx=[str(x) for x in opts.values()].index(str(atual)) if atual is not None and str(atual) in [str(x) for x in opts.values()] else 0;escolha=st.selectbox("Responsável",labels,index=idx);ok=st.form_submit_button("VINCULAR RESPONSÁVEL",type="primary",use_container_width=True)
-                        if ok:
-                            rid=opts[escolha];client.table("almox_equipes").update({"responsavel_id":rid}).eq("id",eid).execute()
-                            if rid:vincular_colaborador_a_equipe(rid,eid,e.get("nome"))
-                            registrar_historico("equipe_responsavel",f"Responsável definido: {e.get('nome','')}",{"equipe_id":eid,"responsavel_id":rid});st.rerun()
+                st.button("DEFINIR RESPONSÁVEL",key=f"resp_{eid}",use_container_width=True,
+                          on_click=st.session_state.__setitem__, args=("gestao_acao_equipe", (eid, "responsavel")))
             with d:
-                if st.button("EDITAR EQUIPE",key=f"edit_{eid}",use_container_width=True):st.session_state["editar_equipe_id"]=eid;st.rerun()
+                st.button("EDITAR EQUIPE",key=f"edit_{eid}",use_container_width=True, on_click=st.session_state.__setitem__, args=("editar_equipe_id", eid))
+            if st.session_state.get("gestao_acao_equipe") == (eid, "adicionar"):
+                disponiveis=[c for c in ativos_colaboradores if str(c.get("equipe_id"))!=eid]
+                opts={f"{c.get('nome','')} — {c.get('matricula') or 'sem matrícula'}":c.get("id") for c in disponiveis}
+                with st.container(border=True):
+                    with st.form(f"form_add_{eid}"):
+                        sel=st.multiselect("Colaboradores",list(opts.keys()));ok=st.form_submit_button("ADICIONAR",type="primary",use_container_width=True)
+                    if ok:
+                        if not sel:st.warning("Selecione pelo menos um colaborador.")
+                        else:
+                            for label in sel:vincular_colaborador_a_equipe(opts[label],eid,e.get("nome"))
+                            registrar_historico("colaboradores_equipe",f"Colaboradores adicionados: {e.get('nome','')}",{"equipe_id":eid,"colaborador_ids":[opts[x] for x in sel]})
+                            st.session_state.pop("gestao_acao_equipe", None)
+                            st.rerun()
+                    st.button("CANCELAR", key=f"cancel_add_{eid}", on_click=st.session_state.pop, args=("gestao_acao_equipe", None))
+            if st.session_state.get("gestao_acao_equipe") == (eid, "responsavel"):
+                opts={"Nenhum":None};
+                for col in ativos_colaboradores:opts[f"{col.get('nome','')} — {col.get('funcao') or 'Sem função'}"]=col.get("id")
+                with st.container(border=True):
+                    with st.form(f"form_resp_{eid}"):
+                        labels=list(opts.keys());atual=e.get("responsavel_id");idx=[str(x) for x in opts.values()].index(str(atual)) if atual is not None and str(atual) in [str(x) for x in opts.values()] else 0;escolha=st.selectbox("Responsável",labels,index=idx);ok=st.form_submit_button("VINCULAR RESPONSÁVEL",type="primary",use_container_width=True)
+                    if ok:
+                        rid=opts[escolha];client.table("almox_equipes").update({"responsavel_id":rid}).eq("id",eid).execute()
+                        if rid:vincular_colaborador_a_equipe(rid,eid,e.get("nome"))
+                        registrar_historico("equipe_responsavel",f"Responsável definido: {e.get('nome','')}",{"equipe_id":eid,"responsavel_id":rid})
+                        st.session_state.pop("gestao_acao_equipe", None)
+                        st.rerun()
+                    st.button("CANCELAR", key=f"cancel_resp_{eid}", on_click=st.session_state.pop, args=("gestao_acao_equipe", None))
             if metas:
                 for m in metas:st.markdown(f'<div class="meta-card"><div class="meta-head"><div class="meta-name">META · {m.get("nome","")}</div><div class="meta-value">{m.get("valor","—")} {m.get("unidade","")}</div></div><div class="muted" style="font-size:11px;margin-top:5px">Prazo: {m.get("prazo","—")}</div></div>',unsafe_allow_html=True)
             if st.session_state.get("editar_equipe_id")==eid:
                 with st.form(f"form_edit_{eid}"):
                     nome_e=st.text_input("Nome",value=e.get("nome") or "");obj_e=st.text_area("Objetivo",value=e.get("objetivo") or "",height=90);tarefas_e=st.text_area("Tarefas — uma por linha",value="\n".join(e.get("tarefas") or []),height=90);ok=st.form_submit_button("SALVAR ALTERAÇÕES",type="primary")
                 if ok:
-                    try:
-                        client.table("almox_equipes").update({"nome":nome_e.strip(),"objetivo":obj_e.strip() or None,"tarefas":[x.strip() for x in tarefas_e.splitlines() if x.strip()]}).eq("id",eid).execute();st.session_state.pop("editar_equipe_id",None);st.rerun()
-                    except Exception as ex:st.error(f"Erro ao editar equipe: {ex}")
+                    if not nome_e.strip():
+                        st.error("O nome da equipe é obrigatório.")
+                    else:
+                        try:
+                            client.table("almox_equipes").update({"nome":nome_e.strip(),"objetivo":obj_e.strip() or None,"tarefas":[x.strip() for x in tarefas_e.splitlines() if x.strip()]}).eq("id",eid).execute()
+                            rows.clear("almox_equipes", order="nome", desc=False)
+                            st.session_state.pop("editar_equipe_id", None)
+                            st.rerun()
+                        except Exception:
+                            st.error("Não foi possível salvar a equipe.")
 
-    with tab_colaboradores:
+    if secao_equipes == "colaboradores":
         st.markdown('<div class="ge-tabs-note">Clique diretamente no cartão do colaborador para selecioná-lo. A seleção controla as ações abaixo.</div>',unsafe_allow_html=True)
         if st.button("CADASTRAR COLABORADOR",type="primary",use_container_width=True,key="abrir_novo_colaborador"):dialog_novo_colaborador()
         cf1,cf2=st.columns([2,1]);
@@ -416,9 +441,15 @@ elif pagina=="equipes":
             if busca.strip().casefold() in texto and ok:filtrados.append(c)
         if filtrados:
             selected_id=st.session_state.get("colab_selecionado")
-            for base in range(0,len(filtrados),5):
+            por_pagina = 15
+            total_paginas = (len(filtrados) + por_pagina - 1) // por_pagina
+            pagina_colab = st.selectbox("Página de colaboradores", range(1, total_paginas + 1),
+                                       key="gestao_pagina_colab") if total_paginas > 1 else 1
+            inicio = (pagina_colab - 1) * por_pagina
+            visiveis = filtrados[inicio:inicio+por_pagina]
+            for base in range(0,len(visiveis),5):
                 cols=st.columns(5,gap="medium")
-                for col,c in zip(cols,filtrados[base:base+5]):
+                for col,c in zip(cols,visiveis[base:base+5]):
                     cid=str(c.get("id"));selecionado=selected_id==cid
                     nome=(c.get("nome") or "Sem nome").upper()
                     func=(c.get("funcao") or "SEM FUNÇÃO").upper()
@@ -429,16 +460,16 @@ elif pagina=="equipes":
                         with st.container(border=True):
                             card_cls="ge-colab-card selected" if selecionado else "ge-colab-card"
                             st.markdown(f'<div class="{card_cls}"><div class="ge-colab-photo-wrap">{foto_html(c,92)}</div><div class="ge-colab-name">{nome}</div><div class="ge-colab-role">{func}</div><div class="ge-colab-team">{equipe.upper()}</div><div class="ge-colab-meta">{status_txt} · {matricula}</div></div>',unsafe_allow_html=True)
-                            if st.button("SELECIONADO" if selecionado else "SELECIONAR",key=f"card_colab_{cid}",use_container_width=True,type="primary" if selecionado else "secondary"):
-                                st.session_state.colab_selecionado=cid
-                                st.rerun()
+                            st.button("SELECIONADO" if selecionado else "SELECIONAR", key=f"card_colab_{cid}",
+                                      use_container_width=True, type="primary" if selecionado else "secondary",
+                                      on_click=st.session_state.__setitem__, args=("colab_selecionado", cid))
         else:
             st.info("Nenhum colaborador encontrado.")
         escolhido=next((c for c in filtrados if str(c.get("id"))==str(st.session_state.get("colab_selecionado"))),None)
         if escolhido:
             cid=str(escolhido.get("id"));a,b=st.columns(2)
             with a:
-                if st.button("EDITAR COLABORADOR",key=f"editar_colab_{cid}",use_container_width=True):st.session_state["editar_colaborador_id"]=cid;st.rerun()
+                st.button("EDITAR COLABORADOR",key=f"editar_colab_{cid}",use_container_width=True, on_click=st.session_state.__setitem__, args=("editar_colaborador_id", cid))
             with b:
                 if st.button("INATIVAR COLABORADOR" if escolhido.get("ativo",True) else "REATIVAR COLABORADOR",key=f"status_colab_{cid}",use_container_width=True):
                     client.table("almox_colaboradores").update({"ativo":not escolhido.get("ativo",True)}).eq("id",cid).execute();registrar_historico("colaborador_status",f"Status alterado: {escolhido.get('nome','')}",{"colaborador_id":cid,"ativo":not escolhido.get("ativo",True)});st.rerun()
@@ -462,7 +493,7 @@ elif pagina=="equipes":
                             dados.update({"foto_base64":base64.b64encode(foto_e.getvalue()).decode("ascii"),"foto_mime":foto_e.type or "image/jpeg","foto_nome":foto_e.name})
                         client.table("almox_colaboradores").update(dados).eq("id",cid).execute();registrar_historico("colaborador_editado",f"Colaborador editado: {nome_e.strip()}",{"colaborador_id":cid,"nome":nome_e.strip()});st.session_state.pop("editar_colaborador_id",None);st.rerun()
 
-    with tab_organograma:
+    if secao_equipes == "organograma":
         st.markdown('<div class="org-focus-head"><div class="org-focus-title">ORGANOGRAMA</div><div class="org-focus-sub">Estrutura hierárquica visual do almoxarifado.</div></div>',unsafe_allow_html=True)
         people=ativos_colaboradores
         ids=[str(c.get("id")) for c in people]
@@ -492,7 +523,7 @@ elif pagina=="equipes":
             children=build_children(saved_parents,saved_root)
             tree_html=org_node(byid[saved_root],True)+'<div class="org-connector"></div>'+render_children(saved_root,children)
             st.markdown(f'<div class="org-wrap org-main"><div class="org-title">{orgcfg.get("titulo") or "ORGANOGRAMA DO ALMOXARIFADO"}</div><div class="org-title-sub">Visualização hierárquica por níveis e subordinados.</div><div class="org-tree">{tree_html}</div></div>',unsafe_allow_html=True)
-            with st.expander("⚙ AJUSTAR ORGANOGRAMA",expanded=False):
+            if st.toggle("Ajustar organograma", key="gestao_abrir_edicao_organograma"):
                 root_opts={f"{c.get('nome','')} — {(c.get('funcao') or 'Sem função').upper()}":str(c.get('id')) for c in people}
                 root_labels=list(root_opts.keys());root_index=list(root_opts.values()).index(saved_root) if saved_root in root_opts.values() else 0
                 titulo_org=st.text_input("Título",value=orgcfg.get("titulo") or "ORGANOGRAMA DO ALMOXARIFADO",key="org_titulo_ajuste")
@@ -521,27 +552,36 @@ elif pagina=="equipes":
                     if save_global_config(): registrar_historico("organograma_atualizado","Organograma atualizado",{"raiz_id":draft_root,"colaboradores":len(people)});st.rerun()
                     else: st.error("Não foi possível salvar o organograma.")
         else: st.info("Cadastre colaboradores ativos para montar o organograma.")
-    with tab_carreira:
+    if secao_equipes == "carreira":
         st.markdown(f'<div class="section">{txt("secao_plano")}</div>',unsafe_allow_html=True);st.info(txt("mensagem_carreira"))
 elif pagina=="configuracoes":
     st.markdown(f'<div class="section">{txt("secao_configuracoes")}</div>',unsafe_allow_html=True);st.write("As configurações ficam salvas no Supabase e são carregadas novamente quando o aplicativo abre.")
-    st.markdown("### Personalização de textos e fontes");novo_textos=textos.copy();novo_fontes=fontes.copy();a,b=st.columns(2)
-    with a:
-        for _id,_rot in [("indicadores","Alimentar Indicadores"),("historico","Histórico"),("equipes","Gestão de Equipes"),("configuracoes","Configurações")]:novo_textos["menu_"+_id]=st.text_input("Menu: "+_rot,value=textos["menu_"+_id],key="edit_menu_"+_id)
-        for _id,_rot in [("indicadores","Alimentar Indicadores"),("historico","Histórico"),("equipes","Gestão de Equipes"),("carreira","Plano de Carreira"),("configuracoes","Configurações")]:novo_textos["titulo_"+_id]=st.text_input("Título: "+_rot,value=textos["titulo_"+_id],key="edit_titulo_"+_id)
-    with b:
-        novo_textos["subtitulo_global"]=st.text_input("Subtítulo principal",value=textos["subtitulo_global"],key="edit_subtitulo")
-        fi={x:i for i,x in enumerate(FONTES)};novo_fontes["menu"]=st.selectbox("Fonte dos menus",FONTES,index=fi.get(fontes.get("menu"),0));novo_fontes["titulo"]=st.selectbox("Fonte dos títulos",FONTES,index=fi.get(fontes.get("titulo"),0));novo_fontes["subtitulo"]=st.selectbox("Fonte dos subtítulos",FONTES,index=fi.get(fontes.get("subtitulo"),0))
-    if st.button("SALVAR TEXTOS E FONTES",type="primary",use_container_width=True):
+    st.markdown("### Personalização de textos e fontes")
+    with st.form("gestao_textos_fontes"):
+        novo_textos=textos.copy();novo_fontes=fontes.copy();a,b=st.columns(2)
+        with a:
+            for _id,_rot in [("indicadores","Alimentar Indicadores"),("historico","Histórico"),("equipes","Gestão de Equipes"),("configuracoes","Configurações")]:novo_textos["menu_"+_id]=st.text_input("Menu: "+_rot,value=textos["menu_"+_id],key="edit_menu_"+_id)
+            for _id,_rot in [("indicadores","Alimentar Indicadores"),("historico","Histórico"),("equipes","Gestão de Equipes"),("carreira","Plano de Carreira"),("configuracoes","Configurações")]:novo_textos["titulo_"+_id]=st.text_input("Título: "+_rot,value=textos["titulo_"+_id],key="edit_titulo_"+_id)
+        with b:
+            novo_textos["subtitulo_global"]=st.text_input("Subtítulo principal",value=textos["subtitulo_global"],key="edit_subtitulo")
+            fi={x:i for i,x in enumerate(FONTES)};novo_fontes["menu"]=st.selectbox("Fonte dos menus",FONTES,index=fi.get(fontes.get("menu"),0));novo_fontes["titulo"]=st.selectbox("Fonte dos títulos",FONTES,index=fi.get(fontes.get("titulo"),0));novo_fontes["subtitulo"]=st.selectbox("Fonte dos subtítulos",FONTES,index=fi.get(fontes.get("subtitulo"),0))
+        gravar_textos = st.form_submit_button("SALVAR TEXTOS E FONTES", type="primary", use_container_width=True)
+    if gravar_textos:
         config["textos"]=novo_textos;config["fontes"]=novo_fontes
         if save_global_config():st.success("Textos e fontes salvos.");st.rerun()
         else:st.error("Não foi possível salvar.")
     st.markdown("---");st.markdown("### Aparência");a,b=st.columns(2)
     with a:
-        tema=st.selectbox("Tema",TEMAS,index=TEMAS.index(config["tema"]) if config.get("tema") in TEMAS else 0);cor=st.selectbox("Cor principal",list(CORES.keys()),index=list(CORES.keys()).index(config.get("cor_principal","Amarelo (Padrão)")));estilo=st.radio("Estilo dos botões",ESTILOS_BOTOES,index=ESTILOS_BOTOES.index(config.get("estilo_botoes","Amarelo")))
-        if st.button("SALVAR CONFIGURAÇÕES",type="primary",use_container_width=True):
+        with st.form("gestao_aparencia"):
+            cores = list(CORES)
+            tema = st.selectbox("Tema", TEMAS, index=TEMAS.index(config["tema"]) if config.get("tema") in TEMAS else 0)
+            cor = st.selectbox("Cor principal", cores, index=cores.index(config["cor_principal"]) if config.get("cor_principal") in cores else 0)
+            estilo = st.radio("Estilo dos botões", ESTILOS_BOTOES, index=ESTILOS_BOTOES.index(config["estilo_botoes"]) if config.get("estilo_botoes") in ESTILOS_BOTOES else 0)
+            gravar_aparencia = st.form_submit_button("SALVAR CONFIGURAÇÕES", type="primary", use_container_width=True)
+        if gravar_aparencia:
             config.update({"tema":tema,"cor_principal":cor,"estilo_botoes":estilo})
             if save_global_config():st.success("Configurações salvas.");st.rerun()
+            else:st.error("Não foi possível salvar a aparência.")
     with b:
         st.markdown("**Marca institucional**")
         marca_svg = base64.b64encode((Path(__file__).with_name("login_assets") / "setta-logo-oficial.svg").read_bytes()).decode("ascii")
