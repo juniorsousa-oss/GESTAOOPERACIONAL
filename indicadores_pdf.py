@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unicodedata
 from datetime import datetime
 from io import BytesIO
@@ -21,7 +22,7 @@ ALIASES = {
 }
 
 # Sempre que o desenho da imagem mudar, altere esta versão para invalidar o cache.
-EXPORT_LAYOUT_VERSION = "print-official-a4-v10-marca-setta"
+EXPORT_LAYOUT_VERSION = "print-official-a4-v11-padrao-fechamento-setta"
 PRINT_STANDARD = "A4_EXECUTIVO_V1"
 
 # Repara processos que ainda tenham a adaptação global legada instalada.
@@ -34,15 +35,19 @@ if (getattr(_legacy_download, "__module__", None) == __name__
     st.download_button = get_dg_singleton_instance().main_dg.download_button
 del _legacy_download
 
-# Paleta aprovada: clara, alto contraste e adequada para impressão.
+# Paleta do Fechamento Mensal (setta_excel), adaptada para a série de indicadores.
+CHARCOAL = "#333333"
+HEADER = "#424242"
+ZEBRA = "#F0F0F0"
+TOTAL = "#FFE7A0"
 BG = "#FFFFFF"
 PANEL = "#FFFFFF"
 CARD = "#FFFFFF"
-BORDER = "#CBD5E1"
+BORDER = "#D9D9D9"
 GRID = "#E2E8F0"
-TEXT = "#0F172A"
+TEXT = CHARCOAL
 MUTED = "#475569"
-YELLOW = "#FFC21C"
+YELLOW = "#FFBB00"
 YELLOW_DARK = "#D89E00"
 META = "#1E293B"
 GREEN = "#149447"
@@ -234,36 +239,62 @@ def gerar_imagem_indicador(nome, rows, indice):
         status = "NA META"
     selected_month = _month(latest.get("competencia")) if latest else "Sem lançamento"
 
-    # Cabeçalho com área independente para a marca.
-    d.rounded_rectangle((left, 122, left + 12, 278), radius=6, fill=YELLOW)
-    _text(d, (left + 42, 116), "GESTÃO OPERACIONAL  /  INDICADORES", font=_font(32, True), fill=MUTED)
+    # Mesmo padrão do Fechamento: marca à esquerda, título branco sobre
+    # grafite e faixa amarela de contexto. Os gráficos e o A4 são preservados.
+    d.rounded_rectangle((left, 112, right, 356), radius=24, fill=CHARCOAL)
+    d.rectangle((left, 320, right, 356), fill=CHARCOAL)
+    d.rounded_rectangle((left + 26, 137, left + 616, 331), radius=10, fill=BG)
+    _draw_logo(im, box=(left + 68, 153, left + 532, 314))
+    d.line((left + 647, 150, left + 647, 317), fill="#777777", width=2)
+    _text(d, (left + 690, 147), "GESTÃO DE EQUIPES  /  INDICADORES",
+          font=_font(35, True), fill="#F0F0F0")
     title = f"{indice:02d} · {nome}"
-    title_font = _fit_font(d, title, 88, 2420, True)
-    _text(d, (left + 42, 170), title, font=title_font, fill=TEXT)
+    title_font = _fit_font(d, title, 93, right - left - 750, True)
+    _text(d, (left + 690, 205), title, font=title_font, fill=BG)
     if rows:
-        period = f"JAN/{str(latest.get('competencia'))[:4]} até {selected_month}"
+        first_month = _month(rows[0].get("competencia"))
+        period = selected_month if first_month == selected_month else f"{first_month} até {selected_month}"
     else:
         period = "Sem histórico no período selecionado"
-    _text(d, (left + 42, 278), f"Fechamento mensal  •  {period}", font=_font(42), fill=MUTED)
-    _draw_logo(im, box=(2790, 120, right, 300))
-    d.line((left, 360, right, 360), fill=BORDER, width=2)
+    obs = (latest or {}).get("observacao") or {}
+    if isinstance(obs, str):
+        try:
+            obs = json.loads(obs)
+        except ValueError:
+            obs = {}
+    metadata = obs if isinstance(obs, dict) else {}
+    state = str(metadata.get("status_competencia") or metadata.get("status") or "").upper()
+    cutoff = metadata.get("periodo_fim")
+    context = f"SETTA  |  {period}"
+    if state in {"PARCIAL", "FECHADO"}:
+        label = state
+        if cutoff:
+            try:
+                label += " ATÉ " + datetime.fromisoformat(str(cutoff)).strftime("%d/%m/%Y")
+            except ValueError:
+                pass
+        context += "  |  " + label
+    d.rectangle((left, 356, right, 428), fill=YELLOW)
+    _text(d, (left + 34, 366), context, font=_fit_font(d, context, 42, right - left - 68, True), fill=CHARCOAL)
 
     # Os números são o foco; as quatro caixas têm a mesma malha e respiro.
     gap = 28
     card_width = (right - left - 3 * gap) / 4
-    top, bottom = 416, 788
+    top, bottom = 473, 788
     difference = f"{diff:+.2f}".replace(".", ",") if diff is not None else "—"
     cards = [
-        ("RESULTADO FINAL", _pct(value), selected_month, TEXT),
-        ("META DO PERÍODO", _pct(meta), "Referência do fechamento", TEXT),
+        ("RESULTADO PARCIAL" if state == "PARCIAL" else "RESULTADO", _pct(value), selected_month, TEXT),
+        ("META DO PERÍODO", _pct(meta), "Referência do período", TEXT),
         ("DIFERENÇA", difference, "Pontos percentuais • resultado − meta", status_color),
         ("STATUS", status, selected_month, status_color),
     ]
     for i, (label, main, sub, color) in enumerate(cards):
         x = left + i * (card_width + gap)
         end = x + card_width
-        _rounded(d, (x, top, end, bottom), BG, radius=20, width=2)
-        _text(d, (x + 38, top + 36), label, font=_font(34, True), fill=MUTED)
+        _rounded(d, (x, top, end, bottom), BG if i % 2 == 0 else ZEBRA, radius=20, width=2)
+        d.rounded_rectangle((x, top, end, top + 87), radius=18, fill=HEADER)
+        d.rectangle((x, top + 50, end, top + 87), fill=HEADER)
+        _text(d, (x + 38, top + 20), label, font=_font(34, True), fill=BG)
         if i == 3:
             # Badge executivo: destaca o status sem competir com os KPIs numéricos.
             badge = (x + 34, top + 112, end - 34, top + 238)
@@ -278,7 +309,7 @@ def gerar_imagem_indicador(nome, rows, indice):
 
     # Gráfico amplo; legenda na mesma linha do título.
     _text(d, (left, 865), "Evolução mensal do indicador", font=_font(58, True), fill=TEXT)
-    _text(d, (left, 940), "Último fechamento válido de cada mês", font=_font(38), fill=MUTED)
+    _text(d, (left, 940), "Último lançamento disponível de cada mês", font=_font(38), fill=MUTED)
     d.rectangle((right - 640, 898, right - 592, 924), fill=YELLOW)
     _text(d, (right - 570, 886), "Resultado", font=_font(36), fill=TEXT)
     d.line((right - 300, 910, right - 220, 910), fill=META, width=4)
@@ -336,10 +367,10 @@ def gerar_imagem_indicador(nome, rows, indice):
             d.rectangle((box[0] - 8, box[1] - 5, box[2] + 8, box[3] + 5), fill=BG)
             _text(d, (x, y - 24), label, font=f, fill=TEXT, anchor="mb")
 
-    d.line((left, 2300, right, 2300), fill=BORDER, width=2)
+    d.rectangle((left, 2300, right, 2390), fill=TOTAL)
     now = datetime.now(ZoneInfo("America/Sao_Paulo"))
-    _text(d, (left, 2334), f"GESTÃO OPERACIONAL  •  {now:%d/%m/%Y às %H:%M}", font=_font(32), fill="#334155")
-    _text(d, (right, 2334), "FECHAMENTO MENSAL", anchor="rt", font=_font(32, True), fill="#334155")
+    _text(d, (left + 29, 2322), f"Gestão de Equipes  |  Gerado em {now:%d/%m/%Y às %H:%M}", font=_font(32), fill="#334155")
+    _text(d, (right - 29, 2322), "INDICADORES MENSAIS", anchor="rt", font=_font(32, True), fill="#334155")
     return im
 
 
