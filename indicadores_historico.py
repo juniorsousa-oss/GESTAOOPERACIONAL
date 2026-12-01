@@ -313,13 +313,22 @@ def render_historico_otif():
         else:
             st.dataframe(df, use_container_width=True, hide_index=True, height=430)
 
-        payload_json = json.dumps(resultado, ensure_ascii=False, sort_keys=True, default=str)
-        excel = _excel_snapshot(payload_json, meta, int(snap.get("versao") or 1))
-        st.download_button(
-            "EXPORTAR ESTE SNAPSHOT · EXCEL",
-            data=excel,
-            file_name=f"historico_otif_{snap.get('competencia')}_v{snap.get('versao')}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            key=f"otif_snapshot_excel_{snapshot_id}",
-        )
+        chave_export = (snapshot_id, int(snap.get("versao") or 1))
+        if st.button("PREPARAR EXCEL DO SNAPSHOT", key="otif_historico_preparar_excel"):
+            try:
+                payload_json = json.dumps(resultado, ensure_ascii=False, sort_keys=True, default=str)
+                excel = _excel_snapshot(payload_json, meta, chave_export[1])
+                st.session_state["otif_historico_excel"] = (chave_export, excel)
+            except Exception:
+                st.error("Não foi possível preparar o Excel deste snapshot.")
+        arquivo = st.session_state.get("otif_historico_excel")
+        if arquivo and arquivo[0] == chave_export:
+            st.download_button(
+                "BAIXAR SNAPSHOT · EXCEL",
+                data=arquivo[1],
+                file_name=f"historico_otif_{snap.get('competencia')}_v{snap.get('versao')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key=f"otif_snapshot_excel_{snapshot_id}",
+                on_click="ignore",
+            )

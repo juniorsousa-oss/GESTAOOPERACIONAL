@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from hashlib import sha256
 import html
 import json
 from datetime import datetime
@@ -14,6 +15,7 @@ from indicadores_entregas_v2 import render_alimentacao_entregas_v2
 import indicadores_acuracia as _acuracia
 from indicadores_acuracia import INICIO as ACURACIA_INICIO, linhas_previa_acuracia, render_alimentacao_acuracia
 from indicadores_historico import render_historico_otif
+from indicadores_export_auditoria import render_audit
 
 
 @st.cache_data(ttl=300,show_spinner=False,max_entries=10)
@@ -282,7 +284,7 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False, previas=None):
                 + '</div></div>', unsafe_allow_html=True)
             clicked = _chart(chart_rows, name, f"ind_chart_{index}_{view}", pending=pending)
 
-        if clicked is not None:
+        if clicked is not None and clicked != selected_index and 0 <= clicked < len(chart_rows):
             st.session_state[selected_key] = clicked
             st.rerun()
 
@@ -290,10 +292,12 @@ def _render_indicator(name, rows, index, *, erro_acuracia=False, previas=None):
         if name == "ENTREGAS NO PRAZO":
             render_alimentacao_entregas_v2(rows)
             render_historico_otif()
+            render_audit(name, rows)
         elif name == "ACURÁCIA DE ESTOQUE":
             if erro_acuracia:
                 st.warning("A fonte de acurácia do Fechamento Mensal está indisponível.")
             render_alimentacao_acuracia(rows)
+            render_audit(name, rows)
         else:
             with st.expander(f"ALIMENTAR · {name}", expanded=False):
                 st.caption("Estrutura preparada. A lógica de alimentação deste indicador será configurada na próxima etapa.")
@@ -389,40 +393,37 @@ def render_indicadores(indicadores):
         else:
             st.text_input("REFERÊNCIA", value="Última competência exportável", disabled=True, key="indicadores_export_atual")
 
-    try:
-        dados_exportacao = preparar_exportacao(indicadores or [], modo_exportacao, mes_exportacao)
-
-        # Trava final: MÊS ESPECÍFICO nunca pode carregar competência posterior
-        # à selecionada, mesmo que alguma rotina anterior devolva dados indevidos.
-        if modo_exportacao == "MÊS ESPECÍFICO" and mes_exportacao:
-            corte_export = pd.Period(str(mes_exportacao), freq="M")
-            dados_filtrados = []
-            for row in dados_exportacao:
-                dt = pd.to_datetime(row.get("competencia"), errors="coerce")
-                if pd.isna(dt):
-                    continue
-                periodo_row = dt.to_period("M")
-                if periodo_row.year == corte_export.year and periodo_row <= corte_export:
-                    dados_filtrados.append(row)
-            dados_exportacao = dados_filtrados
-
-        payload_pdf = json.dumps(dados_exportacao, ensure_ascii=False, sort_keys=True, default=str)
-        imagens_zip = _pdf_indicadores_cache(
-            payload_pdf, f"{EXPORT_LAYOUT_VERSION}|{modo_exportacao}|{mes_exportacao or 'atual'}",
-        )
-        sufixo = mes_exportacao if modo_exportacao == "MÊS ESPECÍFICO" and mes_exportacao else "atual"
-        with exp_btn_col:
-            st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
+    source_stamp = sha256(json.dumps(indicadores or [], ensure_ascii=False, sort_keys=True,
+                                    default=str).encode("utf-8")).hexdigest()
+    export_selection = (modo_exportacao, mes_exportacao, EXPORT_LAYOUT_VERSION, source_stamp)
+    zip_key = "setta_indicadores_imagens_prontas"
+    blocked = modo_exportacao == "MÊS ESPECÍFICO" and not mes_exportacao
+    with exp_btn_col:
+        st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
+        if st.button("PREPARAR IMAGENS", key="preparar_indicadores_imagens", disabled=blocked):
+            st.session_state.pop(zip_key, None)
+            try:
+                dados_exportacao = preparar_exportacao(indicadores or [], modo_exportacao, mes_exportacao)
+                # Mantém o recorte explícito na imagem oficial.
+                if modo_exportacao == "MÊS ESPECÍFICO":
+                    corte = pd.Period(str(mes_exportacao), freq="M")
+                    dados_exportacao = [
+                        row for row in dados_exportacao
+                        if pd.notna(dt := pd.to_datetime(row.get("competencia"), errors="coerce"))
+                        and dt.year == corte.year and dt.to_period("M") <= corte
+                    ]
+                payload_pdf = json.dumps(dados_exportacao, ensure_ascii=False, sort_keys=True, default=str)
+                with st.spinner("Preparando as imagens oficiais..."):
+                    imagens_zip = _pdf_indicadores_cache(payload_pdf, "|".join(str(v) for v in export_selection))
+                st.session_state[zip_key] = (export_selection, imagens_zip)
+            except Exception as exc:
+                st.error(f"Não foi possível gerar as imagens: {exc}")
+        pronto = st.session_state.get(zip_key)
+        if pronto and pronto[0] == export_selection and not blocked:
+            sufixo = mes_exportacao if modo_exportacao == "MÊS ESPECÍFICO" else "atual"
             st.download_button(
-                "EXPORTAR IMAGENS",
-                data=imagens_zip,
-                file_name=f"indicadores_{sufixo}.zip",
-                mime="application/zip",
-                use_container_width=True,
-                type="primary",
-                key="exportar_indicadores_imagens",
-                disabled=(modo_exportacao == "MÊS ESPECÍFICO" and not mes_exportacao),
+                "EXPORTAR IMAGENS", data=pronto[1], file_name=f"indicadores_{sufixo}.zip",
+                mime="application/zip", width="stretch", type="primary",
+                key="exportar_indicadores_imagens", on_click="ignore",
             )
-    except Exception as exc:
-        st.error(f"Não foi possível gerar as imagens: {exc}")
 
