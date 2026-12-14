@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from calendar import monthrange
 from io import BytesIO
@@ -17,7 +18,7 @@ from otif_atualizacao import atualizar_parcial, gravar_parcial, ler_registro
 
 INDICADOR = "ENTREGAS NO PRAZO"
 TZ_APP = ZoneInfo("America/Sao_Paulo")
-LOGIC_VERSION = "2026-11-30-otif-almox-lotes-mes-v10"
+LOGIC_VERSION = "2026-12-14-otif-almox-data-cm-explicita-v11"
 TOL = 1e-9
 
 
@@ -371,6 +372,34 @@ def _allocate_external_to_requests(solicitacoes, mrp_lookup):
     return df
 
 
+def _for022_data_cm(uploaded):
+    """Resolve Data CM pelo cabeçalho oficial; sem fallback para separação."""
+    try:
+        raw = _read_excel(uploaded, sheet_name="Datas esperadas", header=None, dtype=str)
+    except ValueError as exc:
+        raise ValueError("FOR022: aba 'Datas esperadas' indisponível ou inválida.") from exc
+
+    def normalize(value):
+        text = unicodedata.normalize("NFKD", str(value).casefold())
+        return re.sub(r"[^a-z0-9]", "", text)
+
+    candidates = []
+    for pos, row in enumerate(raw.head(12).itertuples(index=False, name=None)):
+        fields = [normalize(value) for value in row]
+        op = [i for i, value in enumerate(fields) if value == "op"]
+        cm = [i for i, value in enumerate(fields) if value in {"montagemfim", "montagemfinal"}]
+        if op and cm:
+            if len(op) != 1 or len(cm) != 1:
+                raise ValueError("FOR022: cabeçalhos OP ou Montagem Final duplicados.")
+            candidates.append((pos, op[0], cm[0]))
+    if len(candidates) != 1:
+        raise ValueError("FOR022: cabeçalho OP e Montagem Final ausente ou ambíguo em 'Datas esperadas'.")
+    pos, op, cm = candidates[0]
+    result = raw.iloc[pos + 1:, [op, cm]].copy()
+    result.columns = ["Projeto", "Data CM"]
+    return result
+
+
 def calcular_entregas_v2(
     relatorio_file,
     for022_file,
@@ -404,9 +433,8 @@ def calcular_entregas_v2(
     inicio_ts = pd.Timestamp(periodo_inicio)
     fim_ts = pd.Timestamp(periodo_fim)
 
-    # 1) DATA CM — FOR-022, primeira aba. Se a OP repetir, usa a MAIOR data dentro do período analisado.
-    cron = _read_excel(for022_file, sheet_name=0, usecols="A,V", dtype=str)
-    cron.columns = ["Projeto", "Data CM"]
+    # 1) DATA CM — fim da montagem; maior data válida da OP no período.
+    cron = _for022_data_cm(for022_file)
     cron["Projeto"] = cron["Projeto"].map(_norm_project)
     cron["Data CM"] = _to_dates(cron["Data CM"]).dt.normalize()
     cron_periodo = cron[
@@ -808,7 +836,7 @@ def _excel_auditoria(resultado, meta):
     metodologia = [
         ["ETAPA", "REGRA DE NEGÓCIO"],
         ["Período", "Competência mensal. Mês encerrado usa do dia 1 ao último dia; mês atual usa do dia 1 ao último dia encerrado. Ao virar o mês, a competência anterior é recalculada até o último dia, marcada como FECHADO e travada."],
-        ["Data CM", "FOR-022, aba Datas esperadas: OP em A e Separação em V. Se a OP repetir, usa a maior data que esteja dentro do período analisado."],
+        ["Data CM", "FOR-022, aba Datas esperadas: OP e MONTAGEM_FIM (Montagem Final), identificadas pelo cabeçalho. Se a OP repetir, usa a maior data que esteja dentro do período analisado."],
         ["Fonte mestre", "Relatório Geral. A auditoria preserva as linhas originais e adiciona as camadas de tratamento."],
         ["Consolidação", "Mesmo Projeto + Código + Data de Solicitação representa uma solicitação; as quantidades das linhas são somadas."],
         ["Tipo II", "Excluído totalmente de On Time e In Full, tanto Global quanto Almox."],
